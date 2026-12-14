@@ -1,0 +1,4 @@
+benchmarks/bin/
+*.exe
+*.out
+.DS_Store
