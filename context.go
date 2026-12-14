@@ -2,9 +2,15 @@ package kilatgo
 
 import (
 	"encoding/json"
+	"encoding/xml"
+	"errors"
 	"io"
+	"mime"
+	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -14,7 +20,7 @@ type Param struct {
 	Value string
 }
 
-// Ctx is a lightweight, pooled request context inspired by KilatJS.
+// Ctx is a lightweight, pooled request context with Fiber-compatible ergonomics.
 type Ctx struct {
 	Request *http.Request
 	Writer  http.ResponseWriter
@@ -25,13 +31,18 @@ type Ctx struct {
 	rawQuery   string
 	state      map[string]any
 
+	statusCode int
+	bodyBytes  []byte
+	bodyRead   bool
+	bodyLimit  int64
+
 	// Middleware chain state
 	handlers []Middleware
 	final    Handler
 	index    int
 }
 
-func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string) {
+func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string, bodyLimit int64) {
 	c.Writer = w
 	c.Request = r
 	c.params = c.params[:0]
@@ -41,9 +52,76 @@ func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string) {
 	if c.state != nil {
 		clear(c.state)
 	}
+	c.statusCode = http.StatusOK
+	c.bodyBytes = c.bodyBytes[:0]
+	c.bodyRead = false
+	c.bodyLimit = bodyLimit
 	c.handlers = nil
 	c.final = nil
 	c.index = -1
+}
+
+// Method returns the HTTP request method.
+func (c *Ctx) Method() string {
+	return c.Request.Method
+}
+
+// Path returns the URL path.
+func (c *Ctx) Path() string {
+	return c.Request.URL.Path
+}
+
+// OriginalURL returns the original request URI (path + query).
+func (c *Ctx) OriginalURL() string {
+	return c.Request.RequestURI
+}
+
+// Protocol returns "https" if TLS is present or X-Forwarded-Proto is https, else "http".
+func (c *Ctx) Protocol() string {
+	if c.Request.TLS != nil {
+		return "https"
+	}
+	if proto := c.Request.Header.Get("X-Forwarded-Proto"); proto != "" {
+		return proto
+	}
+	return "http"
+}
+
+// Hostname returns the host name without port.
+func (c *Ctx) Hostname() string {
+	host := c.Request.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	return host
+}
+
+// IP returns the client IP address (checking X-Forwarded-For / X-Real-IP first).
+func (c *Ctx) IP() string {
+	if xff := c.Request.Header.Get("X-Forwarded-For"); xff != "" {
+		if idx := strings.IndexByte(xff, ','); idx > 0 {
+			return strings.TrimSpace(xff[:idx])
+		}
+		return strings.TrimSpace(xff)
+	}
+	if xri := c.Request.Header.Get("X-Real-IP"); xri != "" {
+		return strings.TrimSpace(xri)
+	}
+	if h, _, err := net.SplitHostPort(c.Request.RemoteAddr); err == nil {
+		return h
+	}
+	return c.Request.RemoteAddr
+}
+
+// GetHeader returns a request header value (with optional default).
+func (c *Ctx) GetHeader(key string, defaultVal ...string) string {
+	if v := c.Request.Header.Get(key); v != "" {
+		return v
+	}
+	if len(defaultVal) > 0 {
+		return defaultVal[0]
+	}
+	return ""
 }
 
 // Param returns a path parameter by name, or empty string if not present.
@@ -56,20 +134,90 @@ func (c *Ctx) Param(name string) string {
 	return ""
 }
 
-// Query returns a query string parameter by name, lazily parsing the raw query.
-func (c *Ctx) Query(name string) string {
+// Params returns a path parameter by name with an optional default value (Fiber-compatible).
+func (c *Ctx) Params(key string, defaultVal ...string) string {
+	if v := c.Param(key); v != "" {
+		return v
+	}
+	if len(defaultVal) > 0 {
+		return defaultVal[0]
+	}
+	return ""
+}
+
+// ParamsInt returns a path parameter parsed as an integer.
+func (c *Ctx) ParamsInt(key string, defaultVal ...int) (int, error) {
+	v := c.Param(key)
+	if v == "" {
+		if len(defaultVal) > 0 {
+			return defaultVal[0], nil
+		}
+		return 0, errors.New("param not found")
+	}
+	return strconv.Atoi(v)
+}
+
+// Query returns a query string parameter by name with optional default, lazily parsing rawQuery.
+func (c *Ctx) Query(name string, defaultVal ...string) string {
 	if !c.queryReady {
 		if c.rawQuery == "" {
+			if len(defaultVal) > 0 {
+				return defaultVal[0]
+			}
 			return ""
 		}
-		// Fast path for simple single/multi-param queries without full map allocation
 		if v, ok := fastQueryLookup(c.rawQuery, name); ok {
+			if v == "" && len(defaultVal) > 0 {
+				return defaultVal[0]
+			}
 			return v
 		}
 		c.query, _ = url.ParseQuery(c.rawQuery)
 		c.queryReady = true
 	}
-	return c.query.Get(name)
+	v := c.query.Get(name)
+	if v == "" && len(defaultVal) > 0 {
+		return defaultVal[0]
+	}
+	return v
+}
+
+// QueryInt parses a query parameter as an integer.
+func (c *Ctx) QueryInt(name string, defaultVal ...int) int {
+	v := c.Query(name)
+	if v == "" {
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return 0
+	}
+	return n
+}
+
+// QueryBool parses a query parameter as a boolean.
+func (c *Ctx) QueryBool(name string, defaultVal ...bool) bool {
+	v := c.Query(name)
+	if v == "" {
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return false
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return false
+	}
+	return b
 }
 
 func fastQueryLookup(rawQuery, key string) (string, bool) {
@@ -114,47 +262,69 @@ func (c *Ctx) Get(key string) (any, bool) {
 	return v, ok
 }
 
-// Status sets the HTTP status code on the response.
-func (c *Ctx) Status(code int) *Ctx {
-	c.Writer.WriteHeader(code)
-	return c
+// Locals gets or sets a local value in the per-request state (Fiber-compatible).
+func (c *Ctx) Locals(key string, value ...any) any {
+	if len(value) > 0 {
+		c.Set(key, value[0])
+		return value[0]
+	}
+	v, _ := c.Get(key)
+	return v
 }
 
-// Header sets a response header.
-func (c *Ctx) Header(key, val string) *Ctx {
-	c.Writer.Header().Set(key, val)
-	return c
+// Cookie returns the value of a request cookie by name.
+func (c *Ctx) Cookie(name string, defaultVal ...string) string {
+	cookie, err := c.Request.Cookie(name)
+	if err != nil {
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return ""
+	}
+	return cookie.Value
 }
 
-// Text writes a plain-text response.
-func (c *Ctx) Text(code int, body string) error {
-	c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	c.Writer.WriteHeader(code)
-	_, err := io.WriteString(c.Writer, body)
-	return err
+// SetCookie sets a response cookie.
+func (c *Ctx) SetCookie(cookie *http.Cookie) {
+	http.SetCookie(c.Writer, cookie)
 }
 
-// HTML writes an HTML response (HTML-first SSR friendly).
-func (c *Ctx) HTML(code int, html string) error {
-	c.Writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-	c.Writer.WriteHeader(code)
-	_, err := io.WriteString(c.Writer, html)
-	return err
+// ClearCookie expires a response cookie.
+func (c *Ctx) ClearCookie(names ...string) {
+	for _, name := range names {
+		http.SetCookie(c.Writer, &http.Cookie{
+			Name:   name,
+			Value:  "",
+			Path:   "/",
+			MaxAge: -1,
+		})
+	}
 }
 
-// JSON writes a JSON response.
-func (c *Ctx) JSON(code int, v any) error {
-	c.Writer.Header().Set("Content-Type", "application/json")
-	c.Writer.WriteHeader(code)
-	return json.NewEncoder(c.Writer).Encode(v)
-}
-
-// RawJSON writes pre-encoded JSON bytes without reflection overhead.
-func (c *Ctx) RawJSON(code int, b []byte) error {
-	c.Writer.Header().Set("Content-Type", "application/json")
-	c.Writer.WriteHeader(code)
-	_, err := c.Writer.Write(b)
-	return err
+// Body reads and caches the raw request body respecting BodyLimit.
+func (c *Ctx) Body() ([]byte, error) {
+	if c.bodyRead {
+		return c.bodyBytes, nil
+	}
+	if c.Request.Body == nil {
+		c.bodyRead = true
+		return nil, nil
+	}
+	var reader io.Reader = c.Request.Body
+	if c.bodyLimit > 0 {
+		reader = io.LimitReader(c.Request.Body, c.bodyLimit+1)
+	}
+	data, err := io.ReadAll(reader)
+	_ = c.Request.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	if c.bodyLimit > 0 && int64(len(data)) > c.bodyLimit {
+		return nil, ErrBodyTooLarge
+	}
+	c.bodyBytes = data
+	c.bodyRead = true
+	return c.bodyBytes, nil
 }
 
 // BindJSON decodes the request body JSON into dst.
@@ -163,11 +333,202 @@ func (c *Ctx) BindJSON(dst any) error {
 		return io.EOF
 	}
 	defer c.Request.Body.Close()
+	if c.bodyLimit > 0 {
+		return json.NewDecoder(io.LimitReader(c.Request.Body, c.bodyLimit)).Decode(dst)
+	}
 	return json.NewDecoder(c.Request.Body).Decode(dst)
+}
+
+// BodyParser parses JSON, form-urlencoded, or XML request bodies into dst (Fiber-compatible).
+func (c *Ctx) BodyParser(dst any) error {
+	ct := strings.ToLower(c.Request.Header.Get("Content-Type"))
+	if strings.Contains(ct, "application/json") || ct == "" {
+		return c.BindJSON(dst)
+	}
+	if strings.Contains(ct, "application/x-www-form-urlencoded") {
+		if err := c.Request.ParseForm(); err != nil {
+			return err
+		}
+		if m, ok := dst.(*map[string]string); ok {
+			out := make(map[string]string, len(c.Request.PostForm))
+			for k, v := range c.Request.PostForm {
+				if len(v) > 0 {
+					out[k] = v[0]
+				}
+			}
+			*m = out
+			return nil
+		}
+		b, err := json.Marshal(c.Request.PostForm)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(b, dst)
+	}
+	if strings.Contains(ct, "application/xml") || strings.Contains(ct, "text/xml") {
+		raw, err := c.Body()
+		if err != nil {
+			return err
+		}
+		return xml.Unmarshal(raw, dst)
+	}
+	return c.BindJSON(dst)
+}
+
+// Status sets the HTTP status code for the response.
+func (c *Ctx) Status(code int) *Ctx {
+	c.statusCode = code
+	return c
+}
+
+// ResponseStatus returns the current response status code.
+func (c *Ctx) ResponseStatus() int {
+	return c.statusCode
+}
+
+// Header sets a response header.
+func (c *Ctx) Header(key, val string) *Ctx {
+	c.Writer.Header().Set(key, val)
+	return c
+}
+
+// SetHeader is an alias for Header.
+func (c *Ctx) SetHeader(key, val string) *Ctx {
+	c.Writer.Header().Set(key, val)
+	return c
+}
+
+// Append appends a value to a response header.
+func (c *Ctx) Append(key, val string) *Ctx {
+	c.Writer.Header().Add(key, val)
+	return c
+}
+
+// Type sets the Content-Type header based on a file extension or MIME type.
+func (c *Ctx) Type(ext string) *Ctx {
+	if !strings.Contains(ext, "/") {
+		if !strings.HasPrefix(ext, ".") {
+			ext = "." + ext
+		}
+		if m := mime.TypeByExtension(ext); m != "" {
+			c.Writer.Header().Set("Content-Type", m)
+			return c
+		}
+	}
+	c.Writer.Header().Set("Content-Type", ext)
+	return c
+}
+
+// SendStatus writes only the given HTTP status code.
+func (c *Ctx) SendStatus(code int) error {
+	c.statusCode = code
+	c.Writer.WriteHeader(code)
+	return nil
+}
+
+// SendString writes a plain-text response using the current status code (default 200).
+func (c *Ctx) SendString(body string) error {
+	if c.Writer.Header().Get("Content-Type") == "" {
+		c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+	c.Writer.WriteHeader(c.statusCode)
+	_, err := io.WriteString(c.Writer, body)
+	return err
+}
+
+// SendBytes writes raw bytes using the current status code (default 200).
+func (c *Ctx) SendBytes(body []byte) error {
+	c.Writer.WriteHeader(c.statusCode)
+	_, err := c.Writer.Write(body)
+	return err
+}
+
+// SendStream copies from r to the response writer.
+func (c *Ctx) SendStream(r io.Reader) error {
+	c.Writer.WriteHeader(c.statusCode)
+	_, err := io.Copy(c.Writer, r)
+	return err
+}
+
+// Text writes a plain-text response with explicit status code.
+func (c *Ctx) Text(code int, body string) error {
+	c.statusCode = code
+	c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	c.Writer.WriteHeader(code)
+	_, err := io.WriteString(c.Writer, body)
+	return err
+}
+
+// HTML writes an HTML response (HTML-first SSR friendly).
+func (c *Ctx) HTML(code int, html string) error {
+	c.statusCode = code
+	c.Writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	c.Writer.WriteHeader(code)
+	_, err := io.WriteString(c.Writer, html)
+	return err
+}
+
+// JSON writes a JSON response.
+func (c *Ctx) JSON(code int, v any) error {
+	c.statusCode = code
+	c.Writer.Header().Set("Content-Type", "application/json")
+	c.Writer.WriteHeader(code)
+	return json.NewEncoder(c.Writer).Encode(v)
+}
+
+// JSONP writes a JSONP response with the given callback name (default "callback").
+func (c *Ctx) JSONP(v any, callback ...string) error {
+	cb := "callback"
+	if len(callback) > 0 && callback[0] != "" {
+		cb = callback[0]
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	c.Writer.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	c.Writer.WriteHeader(c.statusCode)
+	_, err = io.WriteString(c.Writer, cb+"("+string(b)+");")
+	return err
+}
+
+// XML writes an XML response.
+func (c *Ctx) XML(code int, v any) error {
+	c.statusCode = code
+	c.Writer.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	c.Writer.WriteHeader(code)
+	return xml.NewEncoder(c.Writer).Encode(v)
+}
+
+// RawJSON writes pre-encoded JSON bytes without reflection overhead.
+func (c *Ctx) RawJSON(code int, b []byte) error {
+	c.statusCode = code
+	c.Writer.Header().Set("Content-Type", "application/json")
+	c.Writer.WriteHeader(code)
+	_, err := c.Writer.Write(b)
+	return err
+}
+
+// SendFile serves a file from disk.
+func (c *Ctx) SendFile(file string) error {
+	http.ServeFile(c.Writer, c.Request, file)
+	return nil
+}
+
+// Download prompts the client to download the file with Content-Disposition attachment.
+func (c *Ctx) Download(file string, filename ...string) error {
+	name := filepath.Base(file)
+	if len(filename) > 0 && filename[0] != "" {
+		name = filename[0]
+	}
+	c.Writer.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	http.ServeFile(c.Writer, c.Request, file)
+	return nil
 }
 
 // Redirect sends an HTTP redirect response.
 func (c *Ctx) Redirect(code int, location string) error {
+	c.statusCode = code
 	http.Redirect(c.Writer, c.Request, location, code)
 	return nil
 }
