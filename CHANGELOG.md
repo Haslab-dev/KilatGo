@@ -1,5 +1,14 @@
 # Changelog — KilatGo
 
+## [0.1.2] - 2026-12-15
+
+### Added
+- **`Config.Immutable` (Fiber Parity)**: Copies request path/query strings out of pooled scratch buffers when enabled for safe cross-goroutine storage.
+- **RFC 7807 Problem Details**: `kilatgo.ProblemDetail`, `kilatgo.NewProblem()`, `c.Problem()` returning `application/problem+json` (also handled automatically by default `ErrorHandler`).
+- **Zero-Dep HS256 JWT**: `middleware.JWT()`, `middleware.SignJWT()`, `middleware.VerifyJWT()` using Go stdlib `crypto/hmac` + `crypto/sha256`.
+- **Prometheus Metrics**: `middleware.Metrics()` exposing `/metrics` in Prometheus text exposition format.
+- **Built-in OpenAPI / Swagger**: `app.Swagger(title, version)` serving `/openapi.json` and `/docs`.
+
 ## [0.1.1] - 2026-12-15
 
 ### Fixed

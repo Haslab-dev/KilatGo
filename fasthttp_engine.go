@@ -329,6 +329,7 @@ func (a *App) serveFastConn(conn net.Conn) {
 	hasGlobalMW := len(a.globalMiddlewares) > 0
 	serverHeader := a.config.ServerHeader
 	bodyLimit := a.config.BodyLimit
+	immutable := a.config.Immutable
 
 	for {
 		// Read request line: METHOD SP TARGET SP HTTP/1.x\r\n
@@ -362,14 +363,23 @@ func (a *App) serveFastConn(conn net.Conn) {
 			keepAlive = false
 		}
 
-		// Copy target into pooled scratch buffer (0 heap allocs, safe across buffer refills)
+		// Copy target into pooled scratch buffer (or owned strings when Config.Immutable == true)
 		c.urlScratch = append(c.urlScratch[:0], targetBytes...)
 		var pathStr, rawQuery string
 		if qIdx := bytes.IndexByte(c.urlScratch, '?'); qIdx >= 0 {
-			pathStr = bytesToString(c.urlScratch[:qIdx])
-			rawQuery = bytesToString(c.urlScratch[qIdx+1:])
+			if immutable {
+				pathStr = string(c.urlScratch[:qIdx])
+				rawQuery = string(c.urlScratch[qIdx+1:])
+			} else {
+				pathStr = bytesToString(c.urlScratch[:qIdx])
+				rawQuery = bytesToString(c.urlScratch[qIdx+1:])
+			}
 		} else {
-			pathStr = bytesToString(c.urlScratch)
+			if immutable {
+				pathStr = string(c.urlScratch)
+			} else {
+				pathStr = bytesToString(c.urlScratch)
+			}
 		}
 
 		// Reset context in fast mode

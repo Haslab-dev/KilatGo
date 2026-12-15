@@ -115,6 +115,7 @@ func New(cfg ...Config) *App {
 		if in.BodyLimit != 0 {
 			c.BodyLimit = in.BodyLimit
 		}
+		c.Immutable = in.Immutable
 		c.DisableStartupMessage = in.DisableStartupMessage
 		c.ErrorHandler = in.ErrorHandler
 	}
@@ -145,6 +146,11 @@ func New(cfg ...Config) *App {
 	}
 	if app.onError == nil {
 		app.onError = func(ctx *Ctx, err error) {
+			var pd *ProblemDetail
+			if errors.As(err, &pd) {
+				_ = ctx.Problem(pd)
+				return
+			}
 			var kerr *Error
 			if errors.As(err, &kerr) {
 				_ = ctx.JSON(kerr.Code, map[string]string{"error": kerr.Message})

@@ -18,6 +18,9 @@ type Config struct {
 	ReadHeaderTimeout time.Duration
 	// BodyLimit sets the maximum allowed size for a request body in bytes (default: 4MB, -1 for unlimited).
 	BodyLimit int64
+	// Immutable copies all request strings/headers out of pooled buffers (Fiber Immutable parity).
+	// Enable when storing c.Param()/c.Query()/c.GetHeader() values across goroutines.
+	Immutable bool
 	// DisableStartupMessage disables the startup banner log.
 	DisableStartupMessage bool
 	// ErrorHandler handles errors returned from handlers or middlewares.
