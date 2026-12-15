@@ -143,6 +143,11 @@ func New(cfg ...Config) *App {
 	}
 	if app.onError == nil {
 		app.onError = func(ctx *Ctx, err error) {
+			var kerr *Error
+			if errors.As(err, &kerr) {
+				_ = ctx.JSON(kerr.Code, map[string]string{"error": kerr.Message})
+				return
+			}
 			if errors.Is(err, ErrBodyTooLarge) {
 				_ = ctx.JSON(http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 				return
