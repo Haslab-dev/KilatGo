@@ -1,5 +1,14 @@
 # Changelog — KilatGo
 
+## [0.3.0] - 2026-12-15
+
+### Added
+- **IoT Protocol Suite (`github.com/Haslab-dev/KilatGo/iot`)** — zero third-party dependencies:
+  - **MQTT v3.1.1 Embedded Broker & Client**: Wire codec (`CONNECT`, `CONNACK`, `PUBLISH` QoS 0/1, `PUBACK`, `SUBSCRIBE`, `SUBACK`, `UNSUBSCRIBE`, `PINGREQ`, `DISCONNECT`), `+`/`#` topic wildcards, Retained Messages, Last Will & Testament (LWT), `OnAuth`, `Handle()` topic router, and `SSEHandler`/`BridgeHTTP` for live MQTT→SSE streaming.
+  - **CoAP over UDP (RFC 7252)**: Packet codec + `CoAPServer` router (`Get`, `Post`, `Put`, `Delete` with `:param` matching and `Observe` notifications).
+  - **CBOR Codec (RFC 8949)**: Pure Go `MarshalCBOR` / `UnmarshalCBOR`.
+  - **IoT Gateway Helpers**: `ShadowStore` (desired/reported/delta with `$things/<id>/shadow/update/delta` MQTT sync) and `RegisterOTARoutes` (`/manifest.json` + Byte-Range `206` firmware downloads).
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
