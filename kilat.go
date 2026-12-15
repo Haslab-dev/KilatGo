@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -81,8 +82,9 @@ type App struct {
 	notFound Handler
 	onError  func(c *Ctx, err error)
 
-	mu     sync.Mutex
-	server *http.Server
+	mu           sync.Mutex
+	server       *http.Server
+	fastListener net.Listener
 }
 
 var bracketParamRe = regexp.MustCompile(`\[([^\]]+)\]`)
@@ -160,6 +162,7 @@ func New(cfg ...Config) *App {
 		New: func() any {
 			return &Ctx{
 				params: make([]Param, 0, 8),
+				outBuf: make([]byte, 0, 1024),
 			}
 		},
 	}
@@ -591,51 +594,51 @@ func (a *App) newServer(addr string) *http.Server {
 	return srv
 }
 
-// Listen starts the HTTP server on the given address (e.g., ":3000").
+// Listen starts the zero-alloc native HTTP/1.1 server on the given address (e.g., ":3000").
 func (a *App) Listen(addr string) error {
-	srv := a.newServer(addr)
-	if !a.config.DisableStartupMessage {
-		log.Printf("⚡ %s listening on http://localhost%s", a.config.AppName, srv.Addr)
+	if !strings.Contains(addr, ":") {
+		addr = ":" + addr
 	}
-	return srv.ListenAndServe()
+	if !a.config.DisableStartupMessage {
+		log.Printf("⚡ %s listening on http://localhost%s", a.config.AppName, addr)
+	}
+	return a.listenFast(nil, addr)
 }
 
-// ListenQuiet starts the HTTP server without startup banner logging (ideal for benchmarks).
+// ListenQuiet starts the zero-alloc native HTTP/1.1 server without startup banner logging.
 func (a *App) ListenQuiet(addr string) error {
+	return a.listenFast(nil, addr)
+}
+
+// ListenStdlib starts the standard net/http server (HTTP/2 + TLS ready).
+func (a *App) ListenStdlib(addr string) error {
 	srv := a.newServer(addr)
+	if !a.config.DisableStartupMessage {
+		log.Printf("⚡ %s (net/http) listening on http://localhost%s", a.config.AppName, srv.Addr)
+	}
 	return srv.ListenAndServe()
 }
 
 // ListenWithShutdown starts the server and gracefully shuts it down when ctx is cancelled.
 func (a *App) ListenWithShutdown(ctx context.Context, addr string, shutdownTimeout time.Duration) error {
-	srv := a.newServer(addr)
+	if !strings.Contains(addr, ":") {
+		addr = ":" + addr
+	}
 	if !a.config.DisableStartupMessage {
-		log.Printf("⚡ %s listening on http://localhost%s", a.config.AppName, srv.Addr)
+		log.Printf("⚡ %s listening on http://localhost%s", a.config.AppName, addr)
 	}
-
-	errCh := make(chan error, 1)
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-		close(errCh)
-	}()
-
-	select {
-	case err := <-errCh:
-		return err
-	case <-ctx.Done():
-		shutCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		return srv.Shutdown(shutCtx)
-	}
+	return a.listenFast(ctx, addr)
 }
 
 // Shutdown gracefully shuts down the running server.
 func (a *App) Shutdown(ctx context.Context) error {
 	a.mu.Lock()
 	srv := a.server
+	ln := a.fastListener
 	a.mu.Unlock()
+	if ln != nil {
+		_ = ln.Close()
+	}
 	if srv == nil {
 		return nil
 	}

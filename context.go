@@ -40,9 +40,24 @@ type Ctx struct {
 	handlers []Middleware
 	final    Handler
 	index    int
+
+	// Zero-alloc native HTTP/1.1 fast engine state
+	fastMode        bool
+	fastMethod      string
+	fastPath        string
+	fastOrigURI     string
+	fastRemoteAddr  string
+	fastKeepAlive   bool
+	fastWritten     bool
+	fastRespCT      string
+	fastReqHeaders  []rawHeader
+	fastRespHeaders []rawHeader
+	urlScratch      []byte
+	outBuf          []byte
 }
 
 func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string, bodyLimit int64) {
+	c.fastMode = false
 	c.Writer = w
 	c.Request = r
 	c.params = c.params[:0]
@@ -61,13 +76,48 @@ func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string, bod
 	c.index = -1
 }
 
+func (c *Ctx) resetFast(method, path, rawQuery, remoteAddr string, keepAlive bool, bodyLimit int64) {
+	c.fastMode = true
+	c.Writer = nil
+	c.Request = nil
+	c.fastMethod = method
+	c.fastPath = path
+	c.fastOrigURI = path
+	c.fastRemoteAddr = remoteAddr
+	c.fastKeepAlive = keepAlive
+	c.fastWritten = false
+	c.fastRespCT = ""
+	c.fastReqHeaders = c.fastReqHeaders[:0]
+	c.fastRespHeaders = c.fastRespHeaders[:0]
+	c.params = c.params[:0]
+	c.queryReady = false
+	c.query = nil
+	c.rawQuery = rawQuery
+	if c.state != nil {
+		clear(c.state)
+	}
+	c.statusCode = http.StatusOK
+	c.bodyBytes = c.bodyBytes[:0]
+	c.bodyRead = false
+	c.bodyLimit = bodyLimit
+	c.handlers = nil
+	c.final = nil
+	c.index = -1
+}
+
 // Method returns the HTTP request method.
 func (c *Ctx) Method() string {
+	if c.fastMode {
+		return c.fastMethod
+	}
 	return c.Request.Method
 }
 
 // Path returns the URL path.
 func (c *Ctx) Path() string {
+	if c.fastMode {
+		return c.fastPath
+	}
 	return c.Request.URL.Path
 }
 
@@ -115,6 +165,17 @@ func (c *Ctx) IP() string {
 
 // GetHeader returns a request header value (with optional default).
 func (c *Ctx) GetHeader(key string, defaultVal ...string) string {
+	if c.fastMode && c.Request == nil {
+		for i := range c.fastReqHeaders {
+			if strings.EqualFold(c.fastReqHeaders[i].key, key) {
+				return c.fastReqHeaders[i].val
+			}
+		}
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return ""
+	}
 	if v := c.Request.Header.Get(key); v != "" {
 		return v
 	}
@@ -329,6 +390,12 @@ func (c *Ctx) Body() ([]byte, error) {
 
 // BindJSON decodes the request body JSON into dst.
 func (c *Ctx) BindJSON(dst any) error {
+	if c.fastMode {
+		if len(c.bodyBytes) == 0 {
+			return io.EOF
+		}
+		return json.Unmarshal(c.bodyBytes, dst)
+	}
 	if c.Request.Body == nil {
 		return io.EOF
 	}
@@ -388,39 +455,52 @@ func (c *Ctx) ResponseStatus() int {
 
 // Header sets a response header.
 func (c *Ctx) Header(key, val string) *Ctx {
+	if c.fastMode {
+		if strings.EqualFold(key, "Content-Type") {
+			c.fastRespCT = val
+		} else {
+			c.fastRespHeaders = append(c.fastRespHeaders, rawHeader{key: key, val: val})
+		}
+		return c
+	}
 	c.Writer.Header().Set(key, val)
 	return c
 }
 
 // SetHeader is an alias for Header.
 func (c *Ctx) SetHeader(key, val string) *Ctx {
-	c.Writer.Header().Set(key, val)
-	return c
+	return c.Header(key, val)
 }
 
 // Append appends a value to a response header.
 func (c *Ctx) Append(key, val string) *Ctx {
+	if c.fastMode {
+		c.fastRespHeaders = append(c.fastRespHeaders, rawHeader{key: key, val: val})
+		return c
+	}
 	c.Writer.Header().Add(key, val)
 	return c
 }
 
 // Type sets the Content-Type header based on a file extension or MIME type.
 func (c *Ctx) Type(ext string) *Ctx {
+	ct := ext
 	if !strings.Contains(ext, "/") {
 		if !strings.HasPrefix(ext, ".") {
 			ext = "." + ext
 		}
 		if m := mime.TypeByExtension(ext); m != "" {
-			c.Writer.Header().Set("Content-Type", m)
-			return c
+			ct = m
 		}
 	}
-	c.Writer.Header().Set("Content-Type", ext)
-	return c
+	return c.Header("Content-Type", ct)
 }
 
 // SendStatus writes only the given HTTP status code.
 func (c *Ctx) SendStatus(code int) error {
+	if c.fastMode {
+		return c.fastWriteResponse(code, "", nil)
+	}
 	c.statusCode = code
 	c.Writer.WriteHeader(code)
 	return nil
@@ -428,6 +508,9 @@ func (c *Ctx) SendStatus(code int) error {
 
 // SendString writes a plain-text response using the current status code (default 200).
 func (c *Ctx) SendString(body string) error {
+	if c.fastMode {
+		return c.fastWriteString(c.statusCode, "text/plain; charset=utf-8", body)
+	}
 	if c.Writer.Header().Get("Content-Type") == "" {
 		c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	}
@@ -438,6 +521,9 @@ func (c *Ctx) SendString(body string) error {
 
 // SendBytes writes raw bytes using the current status code (default 200).
 func (c *Ctx) SendBytes(body []byte) error {
+	if c.fastMode {
+		return c.fastWriteResponse(c.statusCode, "application/octet-stream", body)
+	}
 	c.Writer.WriteHeader(c.statusCode)
 	_, err := c.Writer.Write(body)
 	return err
@@ -452,6 +538,9 @@ func (c *Ctx) SendStream(r io.Reader) error {
 
 // Text writes a plain-text response with explicit status code.
 func (c *Ctx) Text(code int, body string) error {
+	if c.fastMode {
+		return c.fastWriteString(code, "text/plain; charset=utf-8", body)
+	}
 	c.statusCode = code
 	c.Writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	c.Writer.WriteHeader(code)
@@ -461,6 +550,9 @@ func (c *Ctx) Text(code int, body string) error {
 
 // HTML writes an HTML response (HTML-first SSR friendly).
 func (c *Ctx) HTML(code int, html string) error {
+	if c.fastMode {
+		return c.fastWriteString(code, "text/html; charset=utf-8", html)
+	}
 	c.statusCode = code
 	c.Writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	c.Writer.WriteHeader(code)
@@ -470,6 +562,22 @@ func (c *Ctx) HTML(code int, html string) error {
 
 // JSON writes a JSON response.
 func (c *Ctx) JSON(code int, v any) error {
+	if c.fastMode {
+		pe := jsonEncPool.Get().(*pooledJSONEncoder)
+		pe.buf.Reset()
+		err := pe.enc.Encode(v)
+		if err != nil {
+			jsonEncPool.Put(pe)
+			return err
+		}
+		b := pe.buf.Bytes()
+		if len(b) > 0 && b[len(b)-1] == '\n' {
+			b = b[:len(b)-1]
+		}
+		werr := c.fastWriteResponse(code, "application/json", b)
+		jsonEncPool.Put(pe)
+		return werr
+	}
 	c.statusCode = code
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(code)
@@ -485,6 +593,9 @@ func (c *Ctx) JSONP(v any, callback ...string) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
+	}
+	if c.fastMode {
+		return c.fastWriteString(c.statusCode, "application/javascript; charset=utf-8", cb+"("+string(b)+");")
 	}
 	c.Writer.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	c.Writer.WriteHeader(c.statusCode)
@@ -502,6 +613,9 @@ func (c *Ctx) XML(code int, v any) error {
 
 // RawJSON writes pre-encoded JSON bytes without reflection overhead.
 func (c *Ctx) RawJSON(code int, b []byte) error {
+	if c.fastMode {
+		return c.fastWriteResponse(code, "application/json", b)
+	}
 	c.statusCode = code
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(code)
