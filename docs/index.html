@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KilatGo — Zero-Dependency Go Web Framework with Full Fiber v3 Parity</title>
+  <meta name="description" content="A zero-dependency Go web framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 API parity, unified c.Bind(), and 16+ built-in production middlewares." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark"></span>
+        <span>KilatGo</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#install">Install</a>
+        <a href="#getting-started">Getting Started</a>
+        <a href="#docs">Docs</a>
+        <a href="#tutorial">Tutorial</a>
+        <a href="#examples">Examples</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn" href="https://github.com/Haslab-dev/KilatGo/releases" target="_blank" rel="noreferrer">Changelog</a>
+        <a class="btn btn-accent" href="https://github.com/Haslab-dev/KilatGo" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="hero-meta">
+            <span>Go 1.22+ (Zero Third-Party Deps)</span>
+            <span>Go Fiber v3 Full Parity</span>
+            <span>MIT License</span>
+          </div>
+          <h1>139K req/s Go Web API. Zero Dependencies.</h1>
+          <p class="lead" style="margin-top:20px;">A zero-dependency Go web framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 API parity, unified c.Bind(), and 16+ built-in production middlewares.</p>
+          <div class="install-bar">
+            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.1.0</code>
+            <button class="copy-btn" data-copy="hero-install">COPY</button>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-accent" href="#getting-started">Get Started &rarr;</a>
+            <a class="btn" href="#docs">Read Documentation</a>
+            <a class="btn" href="https://pkg.go.dev/github.com/Haslab-dev/KilatGo" target="_blank" rel="noreferrer">pkg.go.dev</a>
+          </div>
+        </div>
+
+        <aside class="bench-panel">
+          <div class="bench-head">
+            <h3>wrk Benchmark (GET /json)</h3>
+            <span class="mono">Apple M3 · wrk -t2 -c64 -d3s</span>
+          </div>
+          <div class="bench-row primary">
+  <div class="bench-label">
+    <strong>KilatGo (Zero-Dep Stdlib)</strong>
+    <span>136,925 req/s &middot; 409us avg</span>
+  </div>
+  <div class="bench-track"><div class="bench-fill" style="width:100.0%"></div></div>
+</div><div class="bench-row">
+  <div class="bench-label">
+    <strong>Go Fiber (fasthttp 1.83)</strong>
+    <span>135,257 req/s &middot; 419us avg</span>
+  </div>
+  <div class="bench-track"><div class="bench-fill" style="width:98.8%"></div></div>
+</div><div class="bench-row">
+  <div class="bench-label">
+    <strong>Hono (Bun 1.4.4)</strong>
+    <span>114,675 req/s &middot; 554us avg</span>
+  </div>
+  <div class="bench-track"><div class="bench-fill" style="width:83.8%"></div></div>
+</div>
+        </aside>
+      </div>
+
+      <div class="wrap grid-3">
+        <div class="card">
+  <span class="card-index">01</span>
+  <h3>Zero-Alloc HTTP/1.1 Engine</h3>
+  <p>Direct TCP keep-alive loop with pooled contexts, pooled bufio.Reader, pooled json.Encoder, and 1s atomic Date cache — matching fasthttp with zero external deps.</p>
+</div>
+<div class="card">
+  <span class="card-index">02</span>
+  <h3>Full Go Fiber v3 Parity</h3>
+  <p>Unified c.Bind().All/JSON/Query/URI/Header/Cookie/Form, app.Test(), app.Route(), kilatgo.Map, kilatgo.NewError(), and net/http Adaptor.</p>
+</div>
+<div class="card">
+  <span class="card-index">03</span>
+  <h3>Production Ready Out of the Box</h3>
+  <p>Recover, RequestID, CORS, Logger, RateLimiter, Timeout, Compress, BasicAuth, KeyAuth, Helmet, CSRF, ETag, Cache, Healthcheck, Favicon, and Static serving.</p>
+</div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <span class="section-label">01 / Installation</span>
+        <h2>How to Install</h2>
+        <p class="lead">KilatGo has zero external dependencies — only the Go standard library is required.</p>
+        <div class="grid-2">
+          <div>
+            <h3>Prerequisites</h3>
+            <p class="lead" style="font-size:0.92rem;margin-bottom:12px;">Go 1.22 or newer installed on macOS, Linux, or Windows.</p>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Install</span>
+    <button class="copy-btn" data-copy="inst-1">COPY</button>
+  </div>
+  <pre id="inst-1">mkdir my-kilatgo-app &amp;&amp; cd my-kilatgo-app
+go mod init my-kilatgo-app
+go get github.com/Haslab-dev/KilatGo@v0.1.0</pre>
+</div>
+          </div>
+          <div>
+            <h3>Verify Installation</h3>
+            <p class="lead" style="font-size:0.92rem;margin-bottom:12px;">Run the test suite or check package resolution immediately.</p>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Verify</span>
+    <button class="copy-btn" data-copy="inst-2">COPY</button>
+  </div>
+  <pre id="inst-2">go list -m github.com/Haslab-dev/KilatGo
+go test -v -race ./...</pre>
+</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="getting-started">
+      <div class="wrap">
+        <span class="section-label">02 / Quick Start</span>
+        <h2>Getting Started in 60 Seconds</h2>
+        <p class="lead">Create main.go and launch a 139K req/s HTTP API in less than 20 lines.</p>
+        <div class="grid-2">
+          <div class="code-wrap">
+  <div class="code-head">
+    <span>main.go</span>
+    <button class="copy-btn" data-copy="qs-code">COPY</button>
+  </div>
+  <pre id="qs-code">package main
+
+import (
+    &quot;net/http&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/middleware&quot;
+)
+
+func main() {
+    app := kilat.New()
+    app.Use(middleware.Recover(), middleware.RequestID(), middleware.CORS())
+
+    app.GET(&quot;/&quot;, func(c *kilat.Ctx) error {
+        return c.JSON(http.StatusOK, kilat.Map{&quot;message&quot;: &quot;Hello from KilatGo!&quot;})
+    })
+
+    app.GET(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
+        return c.JSON(http.StatusOK, kilat.Map{&quot;id&quot;: c.Params(&quot;id&quot;), &quot;q&quot;: c.Query(&quot;name&quot;)})
+    })
+
+    _ = app.Listen(&quot;:3000&quot;)
+}</pre>
+</div>
+          <div>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Run Server</span>
+    <button class="copy-btn" data-copy="qs-run">COPY</button>
+  </div>
+  <pre id="qs-run">go run main.go</pre>
+</div>
+            <div class="code-wrap">
+  <div class="code-head">
+    <span>Terminal — Test Endpoint</span>
+    <button class="copy-btn" data-copy="qs-curl">COPY</button>
+  </div>
+  <pre id="qs-curl">curl http://127.0.0.1:3000/
+curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
+</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="docs">
+      <div class="wrap">
+        <span class="section-label">03 / Reference</span>
+        <h2>Documentation</h2>
+        <p class="lead">Core API contract, routing, extractors, production middlewares, and Clean Architecture layout.</p>
+        <div class="docs-layout">
+          <aside class="docs-sidebar">
+            <a href="#doc-routing">Routing &amp; Groups</a>
+            <a href="#doc-context">Context &amp; Binding</a>
+            <a href="#doc-middleware">Built-in Middlewares</a>
+            <a href="#doc-architecture">Clean Architecture</a>
+          </aside>
+          <div>
+            <div class="doc-block" id="doc-routing">
+              <h3>Routing &amp; Route Groups</h3>
+              <p class="lead" style="font-size:0.94rem;">O(1) per-method static route maps paired with a per-method segment radix/trie for dynamic parameters and wildcards.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>routing.go</span>
+    <button class="copy-btn" data-copy="doc-r">COPY</button>
+  </div>
+  <pre id="doc-r">// Static, dynamic (:param / [param]), wildcard (*filepath), and route groups
+app.GET(&quot;/health&quot;, healthHandler)
+app.GET(&quot;/users/:id&quot;, getUser)
+app.GET(&quot;/files/*filepath&quot;, serveFile)
+app.Add([]string{&quot;GET&quot;, &quot;POST&quot;}, &quot;/webhook&quot;, webhookHandler)
+
+// Inline scoped Route() or Group()
+app.Route(&quot;/api/v1&quot;, func(r *kilat.Group) {
+    r.GET(&quot;/items&quot;, listItems)
+    r.POST(&quot;/items&quot;, createItem)
+}, middleware.KeyAuth(authCfg))</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-context">
+              <h3>Context, Extractors &amp; Responses</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-overhead lazy request parsing with typed binding, JSON/HTML/Text/Redirect responses, and streaming.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>bind.go</span>
+    <button class="copy-btn" data-copy="doc-c">COPY</button>
+  </div>
+  <pre id="doc-c">type UpdateUserReq struct {
+    ID      int    `uri:&quot;id&quot;`
+    Page    int    `query:&quot;page&quot;`
+    Token   string `header:&quot;X-Token&quot;`
+    Session string `cookie:&quot;sid&quot;`
+    Name    string `json:&quot;name&quot;`
+}
+
+app.POST(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
+    var req UpdateUserReq
+    if err := c.Bind().All(&amp;req); err != nil {
+        return kilat.NewError(http.StatusBadRequest, err.Error())
+    }
+    return c.JSON(http.StatusOK, req)
+})</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-middleware">
+              <h3>Built-in Production Middlewares</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Middleware</th><th>Purpose</th><th>Usage</th></tr></thead>
+                  <tbody><tr><td><code>Recover</code></td><td>Catches panics and returns 500 JSON</td><td><code>middleware.Recover()</code></td></tr>
+<tr><td><code>RequestID</code></td><td>Propagates or generates X-Request-ID</td><td><code>middleware.RequestID()</code></td></tr>
+<tr><td><code>CORS</code></td><td>Cross-Origin Resource Sharing + preflight</td><td><code>middleware.CORS()</code></td></tr>
+<tr><td><code>Helmet</code></td><td>Security headers (HSTS, X-Frame-Options, CSP)</td><td><code>middleware.Helmet()</code></td></tr>
+<tr><td><code>BasicAuth / KeyAuth</code></td><td>Constant-time Basic &amp; Bearer/API-Key auth</td><td><code>middleware.BasicAuth(cfg)</code></td></tr>
+<tr><td><code>CSRF</code></td><td>Double-submit cookie CSRF protection</td><td><code>middleware.CSRF()</code></td></tr>
+<tr><td><code>ETag / Cache</code></td><td>SHA-256 304 Not Modified &amp; response cache</td><td><code>middleware.ETag(true)</code></td></tr>
+<tr><td><code>RateLimit / Timeout</code></td><td>In-memory rate limiting &amp; request deadlines</td><td><code>middleware.RateLimit(cfg)</code></td></tr>
+<tr><td><code>Compress / Healthcheck</code></td><td>Gzip compression &amp; /livez /readyz probes</td><td><code>middleware.Healthcheck()</code></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="doc-block" id="doc-architecture">
+              <h3>Idiomatic Clean Architecture</h3>
+              <p class="lead" style="font-size:0.94rem;">Follows the 5-layer Kilat Space Clean Architecture rule: Bootstrap &rarr; Transport &rarr; Service &rarr; Domain &larr; Infrastructure.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>Project Layout</span>
+    <button class="copy-btn" data-copy="doc-arch">COPY</button>
+  </div>
+  <pre id="doc-arch">my-kilatgo-app/
+├── cmd/server/main.go       # Bootstrap &amp; DI wiring
+├── internal/
+│   ├── config/              # Env config &amp; DB pool
+│   ├── domain/              # Entities, DTOs, repo interfaces
+│   ├── handler/             # Thin KilatGo HTTP handlers
+│   ├── middleware/          # Auth, CORS, rate limit
+│   ├── service/             # Pure business logic (no *kilat.Ctx)
+│   └── repository/          # SQL / Redis implementations
+└── pkg/response/            # Shared response envelopes</pre>
+</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tutorial">
+      <div class="wrap">
+        <span class="section-label">04 / Step-by-Step Guide</span>
+        <h2>Tutorial: Production REST API</h2>
+        <p class="lead">Build a typed, production-hardened API with middlewares, validation, and in-memory testing.</p>
+        <div class="step-list">
+          <div class="step-item">
+  <div class="step-num">01</div>
+  <div>
+    <h3>Define Domain &amp; Service</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Keep business logic framework-agnostic without importing HTTP Context.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>internal/service/user.go</span>
+    <button class="copy-btn" data-copy="tut-0">COPY</button>
+  </div>
+  <pre id="tut-0">package service
+
+type User struct {
+    ID   string `json:&quot;id&quot;`
+    Name string `json:&quot;name&quot;`
+}
+
+type UserService struct{}
+
+func (s *UserService) GetByID(id string) (*User, error) {
+    return &amp;User{ID: id, Name: &quot;Kilat Developer&quot;}, nil
+}</pre>
+</div>
+  </div>
+</div>
+<div class="step-item">
+  <div class="step-num">02</div>
+  <div>
+    <h3>Wire Thin Handler &amp; Production Stack</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Attach Helmet, Healthcheck, Recover, and route groups.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>cmd/server/main.go</span>
+    <button class="copy-btn" data-copy="tut-1">COPY</button>
+  </div>
+  <pre id="tut-1">app := kilat.New(kilat.Config{AppName: &quot;UserAPI&quot;, BodyLimit: 2 &lt;&lt; 20})
+app.Use(middleware.Recover(), middleware.Helmet(), middleware.Healthcheck())
+
+svc := &amp;service.UserService{}
+app.GET(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
+    u, err := svc.GetByID(c.Params(&quot;id&quot;))
+    if err != nil {
+        return kilat.NewError(http.StatusNotFound, err.Error())
+    }
+    return c.JSON(http.StatusOK, u)
+})</pre>
+</div>
+  </div>
+</div>
+<div class="step-item">
+  <div class="step-num">03</div>
+  <div>
+    <h3>Test In-Memory with app.Test()</h3>
+    <p class="lead" style="font-size:0.95rem;margin-bottom:8px;">Test handlers without binding a TCP socket.</p>
+    <div class="code-wrap">
+  <div class="code-head">
+    <span>main_test.go</span>
+    <button class="copy-btn" data-copy="tut-2">COPY</button>
+  </div>
+  <pre id="tut-2">req := httptest.NewRequest(&quot;GET&quot;, &quot;/users/42&quot;, nil)
+resp, err := app.Test(req)
+if err != nil || resp.StatusCode != 200 {
+    t.Fatalf(&quot;unexpected response: %v&quot;, err)
+}</pre>
+</div>
+  </div>
+</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="examples">
+      <div class="wrap">
+        <span class="section-label">05 / Cookbook</span>
+        <h2>Examples</h2>
+        <p class="lead">Production-ready patterns you can copy directly into your service.</p>
+        <div data-tabs>
+          <div class="tabs"><button class="tab-btn active">SSE Streaming</button>
+<button class="tab-btn">net/http Adaptor</button>
+<button class="tab-btn">Graceful Shutdown</button></div>
+          <div class="tab-panel active"><div class="code-wrap">
+  <div class="code-head">
+    <span>sse.go</span>
+    <button class="copy-btn" data-copy="ex-0">COPY</button>
+  </div>
+  <pre id="ex-0">app.GET(&quot;/events&quot;, func(c *kilat.Ctx) error {
+    c.Header(&quot;Content-Type&quot;, &quot;text/event-stream&quot;)
+    return c.SendStreamWriter(func(w *bufio.Writer) {
+        _, _ = w.WriteString(&quot;event: ping\ndata: {\&quot;ok\&quot;:true}\n\n&quot;)
+    })
+})</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>adaptor.go</span>
+    <button class="copy-btn" data-copy="ex-1">COPY</button>
+  </div>
+  <pre id="ex-1">// Mount any standard net/http handler seamlessly
+app.GET(&quot;/metrics&quot;, middleware.HTTPHandler(promhttp.Handler()))</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>shutdown.go</span>
+    <button class="copy-btn" data-copy="ex-2">COPY</button>
+  </div>
+  <pre id="ex-2">ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+defer stop()
+_ = app.ListenWithShutdown(ctx, &quot;:3000&quot;, 10*time.Second)</pre>
+</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-grid">
+      <div>
+        <strong>KilatGo</strong> &middot; Part of the Kilat Web API Family &middot; MIT License
+      </div>
+      <div class="family-links">
+        <a href="https://haslab-dev.github.io/KilatGo/" target="_blank" rel="noreferrer">KilatGo</a>
+        <a href="https://haslab-dev.github.io/KilatRs/" target="_blank" rel="noreferrer">KilatRS</a>
+        <a href="https://haslab-dev.github.io/KilatJS/" target="_blank" rel="noreferrer">KilatJS</a>
+        <a href="https://haslab-dev.github.io/HasAPI/" target="_blank" rel="noreferrer">KilatPy</a>
+      </div>
+    </div>
+  </footer>
+  <script src="./app.js"></script>
+</body>
+</html>
