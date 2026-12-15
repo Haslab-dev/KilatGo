@@ -1,5 +1,12 @@
 # Changelog — KilatGo
 
+## [0.2.0] - 2026-12-15
+
+### Added
+- **Polyglot Observability**: `middleware.TraceContext()` (W3C `traceparent`/`tracestate`) and `middleware.StructuredLogger()` with automatic PII redaction (`RedactPII`).
+- **Production Resilience**: `middleware.Idempotency()` (`Idempotency-Key` replay), `middleware.ConcurrencyLimiter()` (load shedding -> RFC 7807 `503` + `Retry-After`), and `middleware.NewCircuitBreaker()`.
+- **Modern HTTP**: RFC 8594 `middleware.Deprecation()` (`Deprecation`, `Sunset`, `Link` successor-version) and RFC 9110 Byte-Range (`206 Partial Content` / `Accept-Ranges: bytes`) on `SendFile` & `Static`.
+
 ## [0.1.2] - 2026-12-15
 
 ### Added

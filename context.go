@@ -681,7 +681,7 @@ func (c *Ctx) RawJSON(code int, b []byte) error {
 	return err
 }
 
-// SendFile serves a file from disk.
+// SendFile serves a file from disk with RFC 9110 Byte-Range (206 Partial Content) support.
 func (c *Ctx) SendFile(file string) error {
 	if c.fastMode {
 		data, err := os.ReadFile(file)
@@ -691,6 +691,28 @@ func (c *Ctx) SendFile(file string) error {
 		ct := mime.TypeByExtension(filepath.Ext(file))
 		if ct == "" {
 			ct = http.DetectContentType(data)
+		}
+		c.Header("Accept-Ranges", "bytes")
+		if rng := c.GetHeader("Range"); strings.HasPrefix(rng, "bytes=") {
+			spec := strings.TrimPrefix(rng, "bytes=")
+			if dash := strings.IndexByte(spec, '-'); dash >= 0 {
+				total := len(data)
+				start, err1 := strconv.Atoi(spec[:dash])
+				end := total - 1
+				var err2 error
+				if dash+1 < len(spec) {
+					end, err2 = strconv.Atoi(spec[dash+1:])
+				}
+				if err1 != nil || err2 != nil || start < 0 || start >= total || end < start {
+					c.Header("Content-Range", "bytes */"+strconv.Itoa(total))
+					return c.SendStatus(http.StatusRequestedRangeNotSatisfiable)
+				}
+				if end >= total {
+					end = total - 1
+				}
+				c.Header("Content-Range", "bytes "+strconv.Itoa(start)+"-"+strconv.Itoa(end)+"/"+strconv.Itoa(total))
+				return c.fastWriteResponse(http.StatusPartialContent, ct, data[start:end+1])
+			}
 		}
 		return c.fastWriteResponse(http.StatusOK, ct, data)
 	}
