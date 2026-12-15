@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // RateLimitConfig configures the in-memory sliding-window rate limiter.

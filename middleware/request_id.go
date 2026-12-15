@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // RequestID attaches an X-Request-ID header if missing and stores it in c.Locals("requestid").

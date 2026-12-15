@@ -1,11 +1,11 @@
-module github.com/Haslab-dev/kilatgo-benchmarks
+module github.com/Haslab-dev/KilatGo-benchmarks
 
 go 1.26.10
 
-replace github.com/Haslab-dev/kilatgo => ../
+replace github.com/Haslab-dev/KilatGo => ../
 
 require (
-	github.com/Haslab-dev/kilatgo v0.0.0
+	github.com/Haslab-dev/KilatGo v0.0.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/gofiber/fiber/v2 v2.52.16
 )

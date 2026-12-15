@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Haslab-dev/kilatgo"
-	"github.com/Haslab-dev/kilatgo/middleware"
+	"github.com/Haslab-dev/KilatGo"
+	"github.com/Haslab-dev/KilatGo/middleware"
 )
 
 func TestFiberV3BindAndAppHelpers(t *testing.T) {

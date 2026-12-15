@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // CORSConfig configures the CORS middleware.

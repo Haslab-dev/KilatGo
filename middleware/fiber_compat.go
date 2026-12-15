@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // ==================== BasicAuth ====================

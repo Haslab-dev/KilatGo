@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // Timeout attaches a deadline context to the request and returns 408 if it expires.

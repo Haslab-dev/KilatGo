@@ -1,3 +1,3 @@
-module github.com/Haslab-dev/kilatgo
+module github.com/Haslab-dev/KilatGo
 
 go 1.22

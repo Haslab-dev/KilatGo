@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 type gzipResponseWriter struct {

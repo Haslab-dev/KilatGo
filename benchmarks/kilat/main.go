@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 type jsonMsg struct {

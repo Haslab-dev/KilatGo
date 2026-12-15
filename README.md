@@ -15,7 +15,7 @@ package main
 
 import (
     "net/http"
-    "github.com/Haslab-dev/kilatgo"
+    "github.com/Haslab-dev/KilatGo"
 )
 
 func main() {

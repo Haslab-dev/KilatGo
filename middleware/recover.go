@@ -5,7 +5,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/Haslab-dev/kilatgo"
+	"github.com/Haslab-dev/KilatGo"
 )
 
 // Recover recovers from panics in downstream handlers/middlewares and returns HTTP 500.
