@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatGo</span>
-        <span class="brand-ver">v0.1.0</span>
+        <span class="brand-ver">v0.3.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -41,7 +41,7 @@
           <h1>139K req/s Go Web API. Zero Dependencies.</h1>
           <p class="lead" style="margin-top:20px;">A zero-dependency Go web framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 API parity, unified c.Bind(), and 16+ built-in production middlewares.</p>
           <div class="install-bar">
-            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.1.0</code>
+            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.3.0</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
           </div>
           <div class="hero-actions">
@@ -113,7 +113,7 @@
   </div>
   <pre id="inst-1">mkdir my-kilatgo-app &amp;&amp; cd my-kilatgo-app
 go mod init my-kilatgo-app
-go get github.com/Haslab-dev/KilatGo@v0.1.0</pre>
+go get github.com/Haslab-dev/KilatGo@v0.3.0</pre>
 </div>
           </div>
           <div>
@@ -197,6 +197,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-routing">Routing &amp; Groups</a>
             <a href="#doc-context">Context &amp; Binding</a>
             <a href="#doc-middleware">Built-in Middlewares</a>
+            <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -261,9 +262,49 @@ app.POST(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
 <tr><td><code>CSRF</code></td><td>Double-submit cookie CSRF protection</td><td><code>middleware.CSRF()</code></td></tr>
 <tr><td><code>ETag / Cache</code></td><td>SHA-256 304 Not Modified &amp; response cache</td><td><code>middleware.ETag(true)</code></td></tr>
 <tr><td><code>RateLimit / Timeout</code></td><td>In-memory rate limiting &amp; request deadlines</td><td><code>middleware.RateLimit(cfg)</code></td></tr>
-<tr><td><code>Compress / Healthcheck</code></td><td>Gzip compression &amp; /livez /readyz probes</td><td><code>middleware.Healthcheck()</code></td></tr></tbody>
+<tr><td><code>Compress / Healthcheck</code></td><td>Gzip compression &amp; /livez /readyz probes</td><td><code>middleware.Healthcheck()</code></td></tr>
+<tr><td><code>TraceContext / StructuredLogger</code></td><td>W3C traceparent propagation &amp; PII-redacted JSON logs</td><td><code>middleware.TraceContext()</code></td></tr>
+<tr><td><code>Idempotency</code></td><td>Deduplicates retries via Idempotency-Key header</td><td><code>middleware.Idempotency()</code></td></tr>
+<tr><td><code>ConcurrencyLimiter</code></td><td>Bulkhead semaphore with 503 overload protection</td><td><code>middleware.ConcurrencyLimiter(cfg)</code></td></tr>
+<tr><td><code>CircuitBreaker</code></td><td>Closed/Open/Half-Open fault isolation</td><td><code>middleware.NewCircuitBreaker(5, 10*time.Second).Middleware()</code></td></tr>
+<tr><td><code>Deprecation</code></td><td>RFC 8594 Deprecation &amp; Sunset headers</td><td><code>middleware.Deprecation(cfg)</code></td></tr>
+<tr><td><code>JWT / Metrics</code></td><td>HS256 JWT auth &amp; Prometheus /metrics exposition</td><td><code>middleware.JWT(cfg)</code> / <code>middleware.Metrics()</code></td></tr>
+<tr><td><code>Swagger / ProblemDetail</code></td><td>OpenAPI /docs UI &amp; RFC 7807 error responses</td><td><code>app.Swagger(title, ver)</code> / <code>kilat.NewProblem(...)</code></td></tr></tbody>
                 </table>
               </div>
+            </div>
+
+            <div class="doc-block" id="doc-iot">
+              <h3>IoT Protocol Suite (Opt-In <code>github.com/Haslab-dev/KilatGo/iot</code>)</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency embedded MQTT v3.1.1 broker (<code>iot.NewBroker</code>, <code>Handle</code>, <code>Publish</code>, <code>SSEHandler</code>, <code>Listen</code>), CoAP over UDP (<code>iot.NewCoAP</code>), RFC 8949 CBOR (<code>iot.MarshalCBOR</code> / <code>UnmarshalCBOR</code>), Device Shadow (<code>iot.NewShadowStore</code>), and OTA firmware distribution (<code>iot.RegisterOTARoutes</code> with HTTP Byte-Range <code>206</code>).</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>iot_suite.go</span>
+    <button class="copy-btn" data-copy="doc-iot-code">COPY</button>
+  </div>
+  <pre id="doc-iot-code">import &quot;github.com/Haslab-dev/KilatGo/iot&quot;
+
+// 1. Embedded MQTT v3.1.1 Broker + SSE Bridge
+broker := iot.NewBroker()
+broker.Handle(&quot;sensors/+/temp&quot;, func(msg iot.Message) {
+    log.Printf(&quot;%s =&gt; %s&quot;, msg.Topic, msg.Payload)
+})
+app.GET(&quot;/events&quot;, broker.SSEHandler(&quot;sensors/#&quot;))
+go broker.Listen(&quot;:1883&quot;)
+
+// 2. CoAP over UDP + CBOR
+coap := iot.NewCoAP()
+coap.Get(&quot;/sensors/:id&quot;, func(c *iot.CoAPContext) {
+    raw, _ := iot.MarshalCBOR(map[string]any{&quot;id&quot;: c.Param(&quot;id&quot;), &quot;ok&quot;: true})
+    _ = c.Reply(iot.CoAPContent, raw, iot.CoAPFormatCBOR)
+})
+go coap.Listen(&quot;:5683&quot;)
+
+// 3. Device Shadow &amp; OTA Routes (Byte-Range 206)
+shadows := iot.NewShadowStore(broker)
+_ = shadows.UpdateDesired(&quot;dev-1&quot;, map[string]any{&quot;led&quot;: &quot;on&quot;})
+iot.RegisterOTARoutes(app, &quot;/ota&quot;, &quot;./firmware&quot;)</pre>
+</div>
             </div>
 
             <div class="doc-block" id="doc-architecture">
@@ -376,7 +417,8 @@ if err != nil || resp.StatusCode != 200 {
         <div data-tabs>
           <div class="tabs"><button class="tab-btn active">SSE Streaming</button>
 <button class="tab-btn">net/http Adaptor</button>
-<button class="tab-btn">Graceful Shutdown</button></div>
+<button class="tab-btn">Graceful Shutdown</button>
+<button class="tab-btn">IoT MQTT Broker + OTA</button></div>
           <div class="tab-panel active"><div class="code-wrap">
   <div class="code-head">
     <span>sse.go</span>
@@ -405,6 +447,37 @@ app.GET(&quot;/metrics&quot;, middleware.HTTPHandler(promhttp.Handler()))</pre>
   <pre id="ex-2">ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 defer stop()
 _ = app.ListenWithShutdown(ctx, &quot;:3000&quot;, 10*time.Second)</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>iot_gateway.go</span>
+    <button class="copy-btn" data-copy="ex-3">COPY</button>
+  </div>
+  <pre id="ex-3">package main
+
+import (
+    &quot;log&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/iot&quot;
+)
+
+func main() {
+    app := kilat.New()
+
+    broker := iot.NewBroker()
+    broker.Handle(&quot;devices/+/telemetry&quot;, func(msg iot.Message) {
+        data, _ := iot.UnmarshalCBOR(msg.Payload)
+        log.Printf(&quot;telemetry [%s]: %v&quot;, msg.Topic, data)
+    })
+    app.GET(&quot;/events&quot;, broker.SSEHandler(&quot;devices/#&quot;))
+    go func() { _ = broker.Listen(&quot;:1883&quot;) }()
+
+    // Serves /ota/manifest.json and /ota/firmware/:file with Byte-Range 206
+    iot.RegisterOTARoutes(app, &quot;/ota&quot;, &quot;./firmware&quot;)
+    broker.Publish(&quot;devices/gw/status&quot;, []byte(&quot;online&quot;), true)
+
+    _ = app.Listen(&quot;:3000&quot;)
+}</pre>
 </div></div>
         </div>
       </div>
