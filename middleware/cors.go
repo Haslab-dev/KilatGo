@@ -61,7 +61,7 @@ func CORS(cfg ...CORSConfig) kilatgo.Middleware {
 			ctx.Header("Access-Control-Max-Age", maxAgeStr)
 		}
 
-		if strings.EqualFold(ctx.Request.Method, http.MethodOptions) {
+		if strings.EqualFold(ctx.Method(), http.MethodOptions) {
 			return ctx.SendStatus(http.StatusNoContent)
 		}
 		return ctx.Next()
@@ -73,7 +73,7 @@ func Logger() kilatgo.Middleware {
 	return func(ctx *kilatgo.Ctx) error {
 		start := time.Now()
 		err := ctx.Next()
-		log.Printf("%d | %s %s (%s)", ctx.ResponseStatus(), ctx.Request.Method, ctx.Request.URL.Path, time.Since(start))
+		log.Printf("%d | %s %s (%s)", ctx.ResponseStatus(), ctx.Method(), ctx.Path(), time.Since(start))
 		return err
 	}
 }

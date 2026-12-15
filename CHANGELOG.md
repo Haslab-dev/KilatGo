@@ -1,5 +1,12 @@
 # Changelog — KilatGo
 
+## [0.1.1] - 2026-12-15
+
+### Fixed
+- **Zero-Alloc `fasthttp_engine` Compatibility**: Fixed nil pointer dereference when `ctx.Request == nil` in `middleware.CORS()`, `middleware.Logger()`, `ctx.BodyParser()`, `ctx.OriginalURL()`, `ctx.Protocol()`, `ctx.Hostname()`, `ctx.IP()`, `ctx.Cookie()`, `ctx.SetCookie()`, `ctx.ClearCookie()`, `ctx.SendFile()`, `ctx.Download()`, `ctx.Redirect()`, and `app.Static()`.
+- **Zero-Alloc Request Header Capture**: Always captures request headers into a pooled `hdrScratch` buffer in `fastMode` so `GetHeader`/`Cookie`/`BodyParser` work without global middlewares and without heap allocations.
+- **Trie Backtracking Router**: Replaced greedy trie walk with backtracking recursive matching so sibling static/param/wildcard routes (e.g. `/:slug`, `/category/:name`, `/admin/*`) resolve accurately in all cases.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

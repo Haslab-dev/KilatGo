@@ -305,63 +305,77 @@ func insertTrie(root *trieNode, normalizedPath string, route *compiledRoute) {
 }
 
 func matchTrie(root *trieNode, path string, ctx *Ctx) *compiledRoute {
-	cur := root
-	start := 1
+	if len(path) == 0 || path == "/" {
+		if root.route != nil {
+			return root.route
+		}
+		if root.wildcardChild != nil {
+			ctx.params = append(ctx.params, Param{Key: root.wildcardName, Value: ""})
+			return root.wildcardChild.route
+		}
+		return nil
+	}
+	return matchTrieRecursive(root, path, 1, ctx)
+}
+
+func matchTrieRecursive(cur *trieNode, path string, start int, ctx *Ctx) *compiledRoute {
 	n := len(path)
-
-	for start <= n {
-		if start == n && n == 1 {
-			break
-		}
-		slash := strings.IndexByte(path[start:], '/')
-		var end int
-		if slash == -1 {
-			end = n
-		} else {
-			end = start + slash
-		}
-		seg := path[start:end]
-
-		if cur.staticChildren != nil {
-			if next, ok := cur.staticChildren[seg]; ok {
-				cur = next
-				goto advance
-			}
-		}
-		if cur.paramChild != nil {
-			ctx.params = append(ctx.params, Param{
-				Key:   cur.paramChild.paramName,
-				Value: seg,
-			})
-			cur = cur.paramChild
-			goto advance
+	if start > n || (start == n && n > 1) {
+		if cur.route != nil {
+			return cur.route
 		}
 		if cur.wildcardChild != nil {
-			ctx.params = append(ctx.params, Param{
-				Key:   cur.wildcardName,
-				Value: path[start:],
-			})
+			ctx.params = append(ctx.params, Param{Key: cur.wildcardName, Value: ""})
 			return cur.wildcardChild.route
 		}
 		return nil
+	}
 
-	advance:
-		if slash == -1 {
-			break
+	slash := strings.IndexByte(path[start:], '/')
+	var end int
+	var nextStart int
+	if slash == -1 {
+		end = n
+		nextStart = n + 1
+	} else {
+		end = start + slash
+		nextStart = end + 1
+	}
+	seg := path[start:end]
+
+	// 1. Static child (highest priority, with backtracking)
+	if cur.staticChildren != nil {
+		if next, ok := cur.staticChildren[seg]; ok {
+			saved := len(ctx.params)
+			if r := matchTrieRecursive(next, path, nextStart, ctx); r != nil {
+				return r
+			}
+			ctx.params = ctx.params[:saved]
 		}
-		start = end + 1
 	}
 
-	if cur.route != nil {
-		return cur.route
+	// 2. Param child (:param, with backtracking)
+	if cur.paramChild != nil {
+		saved := len(ctx.params)
+		ctx.params = append(ctx.params, Param{
+			Key:   cur.paramChild.paramName,
+			Value: seg,
+		})
+		if r := matchTrieRecursive(cur.paramChild, path, nextStart, ctx); r != nil {
+			return r
+		}
+		ctx.params = ctx.params[:saved]
 	}
+
+	// 3. Wildcard child (*filepath / *, matches remainder including slashes)
 	if cur.wildcardChild != nil {
 		ctx.params = append(ctx.params, Param{
 			Key:   cur.wildcardName,
-			Value: "",
+			Value: path[start:],
 		})
 		return cur.wildcardChild.route
 	}
+
 	return nil
 }
 
@@ -473,8 +487,7 @@ func (a *App) Static(prefix, root string, cfg ...StaticConfig) *App {
 		if sc.CacheControl != "" {
 			c.Header("Cache-Control", sc.CacheControl)
 		}
-		http.ServeFile(c.Writer, c.Request, full)
-		return nil
+		return c.SendFile(full)
 	}
 
 	a.GET(pattern, handler)

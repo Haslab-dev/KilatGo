@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -53,6 +54,7 @@ type Ctx struct {
 	fastReqHeaders  []rawHeader
 	fastRespHeaders []rawHeader
 	urlScratch      []byte
+	hdrScratch      []byte
 	outBuf          []byte
 }
 
@@ -123,15 +125,21 @@ func (c *Ctx) Path() string {
 
 // OriginalURL returns the original request URI (path + query).
 func (c *Ctx) OriginalURL() string {
+	if c.fastMode && c.Request == nil {
+		if c.rawQuery != "" {
+			return c.fastPath + "?" + c.rawQuery
+		}
+		return c.fastPath
+	}
 	return c.Request.RequestURI
 }
 
 // Protocol returns "https" if TLS is present or X-Forwarded-Proto is https, else "http".
 func (c *Ctx) Protocol() string {
-	if c.Request.TLS != nil {
+	if c.Request != nil && c.Request.TLS != nil {
 		return "https"
 	}
-	if proto := c.Request.Header.Get("X-Forwarded-Proto"); proto != "" {
+	if proto := c.GetHeader("X-Forwarded-Proto"); proto != "" {
 		return proto
 	}
 	return "http"
@@ -139,7 +147,12 @@ func (c *Ctx) Protocol() string {
 
 // Hostname returns the host name without port.
 func (c *Ctx) Hostname() string {
-	host := c.Request.Host
+	host := ""
+	if c.fastMode && c.Request == nil {
+		host = c.GetHeader("Host")
+	} else if c.Request != nil {
+		host = c.Request.Host
+	}
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		return h
 	}
@@ -148,19 +161,23 @@ func (c *Ctx) Hostname() string {
 
 // IP returns the client IP address (checking X-Forwarded-For / X-Real-IP first).
 func (c *Ctx) IP() string {
-	if xff := c.Request.Header.Get("X-Forwarded-For"); xff != "" {
+	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
 		if idx := strings.IndexByte(xff, ','); idx > 0 {
 			return strings.TrimSpace(xff[:idx])
 		}
 		return strings.TrimSpace(xff)
 	}
-	if xri := c.Request.Header.Get("X-Real-IP"); xri != "" {
+	if xri := c.GetHeader("X-Real-IP"); xri != "" {
 		return strings.TrimSpace(xri)
 	}
-	if h, _, err := net.SplitHostPort(c.Request.RemoteAddr); err == nil {
+	remote := c.fastRemoteAddr
+	if c.Request != nil {
+		remote = c.Request.RemoteAddr
+	}
+	if h, _, err := net.SplitHostPort(remote); err == nil {
 		return h
 	}
-	return c.Request.RemoteAddr
+	return remote
 }
 
 // GetHeader returns a request header value (with optional default).
@@ -335,6 +352,20 @@ func (c *Ctx) Locals(key string, value ...any) any {
 
 // Cookie returns the value of a request cookie by name.
 func (c *Ctx) Cookie(name string, defaultVal ...string) string {
+	if c.fastMode && c.Request == nil {
+		raw := c.GetHeader("Cookie")
+		for _, part := range strings.Split(raw, ";") {
+			if eq := strings.IndexByte(part, '='); eq > 0 {
+				if strings.TrimSpace(part[:eq]) == name {
+					return strings.TrimSpace(part[eq+1:])
+				}
+			}
+		}
+		if len(defaultVal) > 0 {
+			return defaultVal[0]
+		}
+		return ""
+	}
 	cookie, err := c.Request.Cookie(name)
 	if err != nil {
 		if len(defaultVal) > 0 {
@@ -347,13 +378,19 @@ func (c *Ctx) Cookie(name string, defaultVal ...string) string {
 
 // SetCookie sets a response cookie.
 func (c *Ctx) SetCookie(cookie *http.Cookie) {
+	if c.fastMode {
+		if v := cookie.String(); v != "" {
+			c.Append("Set-Cookie", v)
+		}
+		return
+	}
 	http.SetCookie(c.Writer, cookie)
 }
 
 // ClearCookie expires a response cookie.
 func (c *Ctx) ClearCookie(names ...string) {
 	for _, name := range names {
-		http.SetCookie(c.Writer, &http.Cookie{
+		c.SetCookie(&http.Cookie{
 			Name:   name,
 			Value:  "",
 			Path:   "/",
@@ -408,11 +445,32 @@ func (c *Ctx) BindJSON(dst any) error {
 
 // BodyParser parses JSON, form-urlencoded, or XML request bodies into dst (Fiber-compatible).
 func (c *Ctx) BodyParser(dst any) error {
-	ct := strings.ToLower(c.Request.Header.Get("Content-Type"))
+	ct := strings.ToLower(c.GetHeader("Content-Type"))
 	if strings.Contains(ct, "application/json") || ct == "" {
 		return c.BindJSON(dst)
 	}
 	if strings.Contains(ct, "application/x-www-form-urlencoded") {
+		if c.fastMode && c.Request == nil {
+			vals, err := url.ParseQuery(string(c.bodyBytes))
+			if err != nil {
+				return err
+			}
+			if m, ok := dst.(*map[string]string); ok {
+				out := make(map[string]string, len(vals))
+				for k, v := range vals {
+					if len(v) > 0 {
+						out[k] = v[0]
+					}
+				}
+				*m = out
+				return nil
+			}
+			b, err := json.Marshal(vals)
+			if err != nil {
+				return err
+			}
+			return json.Unmarshal(b, dst)
+		}
 		if err := c.Request.ParseForm(); err != nil {
 			return err
 		}
@@ -625,6 +683,17 @@ func (c *Ctx) RawJSON(code int, b []byte) error {
 
 // SendFile serves a file from disk.
 func (c *Ctx) SendFile(file string) error {
+	if c.fastMode {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return c.SendStatus(http.StatusNotFound)
+		}
+		ct := mime.TypeByExtension(filepath.Ext(file))
+		if ct == "" {
+			ct = http.DetectContentType(data)
+		}
+		return c.fastWriteResponse(http.StatusOK, ct, data)
+	}
 	http.ServeFile(c.Writer, c.Request, file)
 	return nil
 }
@@ -635,14 +704,17 @@ func (c *Ctx) Download(file string, filename ...string) error {
 	if len(filename) > 0 && filename[0] != "" {
 		name = filename[0]
 	}
-	c.Writer.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	http.ServeFile(c.Writer, c.Request, file)
-	return nil
+	c.Header("Content-Disposition", `attachment; filename="`+name+`"`)
+	return c.SendFile(file)
 }
 
 // Redirect sends an HTTP redirect response.
 func (c *Ctx) Redirect(code int, location string) error {
 	c.statusCode = code
+	if c.fastMode {
+		c.Header("Location", location)
+		return c.fastWriteResponse(code, "", nil)
+	}
 	http.Redirect(c.Writer, c.Request, location, code)
 	return nil
 }

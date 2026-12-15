@@ -378,7 +378,8 @@ func (a *App) serveFastConn(conn net.Conn) {
 			c.fastRespHeaders = append(c.fastRespHeaders, rawHeader{key: "Server", val: serverHeader})
 		}
 
-		// Parse headers without map allocations
+		// Parse headers without map allocations (store into pooled hdrScratch so GetHeader/Cookie/BodyParser work in fastMode)
+		c.hdrScratch = c.hdrScratch[:0]
 		contentLength := int64(0)
 		isChunked := false
 		for {
@@ -426,12 +427,15 @@ func (a *App) serveFastConn(conn net.Conn) {
 				}
 			}
 
-			if hasGlobalMW {
-				c.fastReqHeaders = append(c.fastReqHeaders, rawHeader{
-					key: string(kBytes),
-					val: string(vBytes),
-				})
-			}
+			kStart := len(c.hdrScratch)
+			c.hdrScratch = append(c.hdrScratch, kBytes...)
+			kEnd := len(c.hdrScratch)
+			c.hdrScratch = append(c.hdrScratch, vBytes...)
+			vEnd := len(c.hdrScratch)
+			c.fastReqHeaders = append(c.fastReqHeaders, rawHeader{
+				key: bytesToString(c.hdrScratch[kStart:kEnd]),
+				val: bytesToString(c.hdrScratch[kEnd:vEnd]),
+			})
 		}
 
 		// Read body if present
