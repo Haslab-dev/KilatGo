@@ -35,11 +35,11 @@
         <div>
           <div class="hero-meta">
             <span>Go 1.22+ (Zero Third-Party Deps)</span>
-            <span>Go Fiber v3 Full Parity</span>
+            <span>Fiber v3 Parity &middot; IoT &middot; MCP &middot; Jobs</span>
             <span>MIT License</span>
           </div>
           <h1>139K req/s Go Web API. Zero Dependencies.</h1>
-          <p class="lead" style="margin-top:20px;">A zero-dependency Go web framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 API parity, unified c.Bind(), and 16+ built-in production middlewares.</p>
+          <p class="lead" style="margin-top:20px;">A zero-dependency Go framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 parity, polyglot resilience, embedded MQTT/CoAP/CBOR IoT suite, AI MCP server, background jobs/cron, unified Store, and CBOR-RPC.</p>
           <div class="install-bar">
             <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.4.0</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
@@ -86,13 +86,28 @@
 </div>
 <div class="card">
   <span class="card-index">02</span>
-  <h3>Full Go Fiber v3 Parity</h3>
-  <p>Unified c.Bind().All/JSON/Query/URI/Header/Cookie/Form, app.Test(), app.Route(), kilatgo.Map, kilatgo.NewError(), and net/http Adaptor.</p>
+  <h3>Fiber v3 Parity &amp; Polyglot Resilience</h3>
+  <p>Unified c.Bind(), app.Test(), kilat.Map, plus TraceContext, StructuredLogger, Idempotency, ConcurrencyLimiter, CircuitBreaker, JWT, Metrics, and RFC 7807 ProblemDetail.</p>
 </div>
 <div class="card">
   <span class="card-index">03</span>
-  <h3>Production Ready Out of the Box</h3>
-  <p>Recover, RequestID, CORS, Logger, RateLimiter, Timeout, Compress, BasicAuth, KeyAuth, Helmet, CSRF, ETag, Cache, Healthcheck, Favicon, and Static serving.</p>
+  <h3>Embedded MQTT, CoAP, CBOR &amp; mTLS</h3>
+  <p>Zero-dep MQTT v3.1.1 broker with WebSocket bridging (BridgeWebSocket), mTLS (NewMTLSConfig / ListenTLS), CoAP UDP, RFC 8949 CBOR, Device Shadow, and OTA 206.</p>
+</div>
+<div class="card">
+  <span class="card-index">04</span>
+  <h3>AI MCP Server (JSON-RPC 2.0)</h3>
+  <p>Expose typed Tools, Resources, and Prompts to AI agents over HTTP POST + SSE using mcp.NewServer and srv.Mount(app, "/mcp").</p>
+</div>
+<div class="card">
+  <span class="card-index">05</span>
+  <h3>Jobs, Cron &amp; HMAC Webhooks</h3>
+  <p>Worker-pool Queue with exponential backoff &amp; DLQ, 5-field Cron scheduler, and constant-time HMAC-SHA256 WebhookMiddleware with replay protection.</p>
+</div>
+<div class="card">
+  <span class="card-index">06</span>
+  <h3>Unified Store &amp; CBOR-RPC</h3>
+  <p>Pluggable kilat.Store interface (MemoryStore with TTL &amp; atomic Incr) and lightweight binary CBOR-RPC server/client (iot.NewRPCServer / NewRPCClient).</p>
 </div>
       </div>
     </section>
@@ -199,6 +214,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
+            <a href="#doc-parity">Ecosystem Parity</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -264,12 +280,15 @@ app.POST(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
 <tr><td><code>ETag / Cache</code></td><td>SHA-256 304 Not Modified &amp; response cache</td><td><code>middleware.ETag(true)</code></td></tr>
 <tr><td><code>RateLimit / Timeout</code></td><td>In-memory rate limiting &amp; request deadlines</td><td><code>middleware.RateLimit(cfg)</code></td></tr>
 <tr><td><code>Compress / Healthcheck</code></td><td>Gzip compression &amp; /livez /readyz probes</td><td><code>middleware.Healthcheck()</code></td></tr>
-<tr><td><code>TraceContext / StructuredLogger</code></td><td>W3C traceparent propagation &amp; PII-redacted JSON logs</td><td><code>middleware.TraceContext()</code></td></tr>
+<tr><td><code>Favicon / Static</code></td><td>Zero-alloc /favicon.ico &amp; static file serving</td><td><code>middleware.Favicon()</code> / <code>app.Static(...)</code></td></tr>
+<tr><td><code>TraceContext</code></td><td>W3C traceparent propagation &amp; span context</td><td><code>middleware.TraceContext()</code></td></tr>
+<tr><td><code>StructuredLogger</code></td><td>PII-redacted structured JSON access logs</td><td><code>middleware.StructuredLogger()</code></td></tr>
 <tr><td><code>Idempotency</code></td><td>Deduplicates retries via Idempotency-Key header</td><td><code>middleware.Idempotency()</code></td></tr>
 <tr><td><code>ConcurrencyLimiter</code></td><td>Bulkhead semaphore with 503 overload protection</td><td><code>middleware.ConcurrencyLimiter(cfg)</code></td></tr>
 <tr><td><code>CircuitBreaker</code></td><td>Closed/Open/Half-Open fault isolation</td><td><code>middleware.NewCircuitBreaker(5, 10*time.Second).Middleware()</code></td></tr>
 <tr><td><code>Deprecation</code></td><td>RFC 8594 Deprecation &amp; Sunset headers</td><td><code>middleware.Deprecation(cfg)</code></td></tr>
 <tr><td><code>JWT / Metrics</code></td><td>HS256 JWT auth &amp; Prometheus /metrics exposition</td><td><code>middleware.JWT(cfg)</code> / <code>middleware.Metrics()</code></td></tr>
+<tr><td><code>WebhookMiddleware</code></td><td>HMAC-SHA256 signature &amp; replay-window verification</td><td><code>jobs.WebhookMiddleware(secret, 5*time.Minute)</code></td></tr>
 <tr><td><code>Swagger / ProblemDetail</code></td><td>OpenAPI /docs UI &amp; RFC 7807 error responses</td><td><code>app.Swagger(title, ver)</code> / <code>kilat.NewProblem(...)</code></td></tr></tbody>
                 </table>
               </div>
@@ -277,7 +296,7 @@ app.POST(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
 
             <div class="doc-block" id="doc-iot">
               <h3>IoT Protocol Suite (Opt-In <code>github.com/Haslab-dev/KilatGo/iot</code>)</h3>
-              <p class="lead" style="font-size:0.94rem;">Zero-dependency embedded MQTT v3.1.1 broker (<code>iot.NewBroker</code>, <code>Handle</code>, <code>Publish</code>, <code>SSEHandler</code>, <code>Listen</code>), CoAP over UDP (<code>iot.NewCoAP</code>), RFC 8949 CBOR (<code>iot.MarshalCBOR</code> / <code>UnmarshalCBOR</code>), Device Shadow (<code>iot.NewShadowStore</code>), and OTA firmware distribution (<code>iot.RegisterOTARoutes</code> with HTTP Byte-Range <code>206</code>).</p>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency embedded MQTT v3.1.1 broker (<code>iot.NewBroker</code>, <code>Handle</code>, <code>Publish</code>, <code>SSEHandler</code>, <code>Listen</code>), MQTT-over-WebSockets (<code>BridgeWebSocket</code> / <code>DialWebSocket</code>), mutual TLS (<code>NewMTLSConfig</code>, <code>ListenTLS</code>, <code>DialTLS</code>), CoAP over UDP (<code>iot.NewCoAP</code>), RFC 8949 CBOR (<code>MarshalCBOR</code> / <code>UnmarshalCBOR</code>), Device Shadow (<code>NewShadowStore</code>), and OTA firmware distribution (<code>RegisterOTARoutes</code> with HTTP Byte-Range <code>206</code>).</p>
               <div class="code-wrap">
   <div class="code-head">
     <span>iot_suite.go</span>
@@ -285,13 +304,16 @@ app.POST(&quot;/users/:id&quot;, func(c *kilat.Ctx) error {
   </div>
   <pre id="doc-iot-code">import &quot;github.com/Haslab-dev/KilatGo/iot&quot;
 
-// 1. Embedded MQTT v3.1.1 Broker + SSE Bridge
+// 1. Embedded MQTT v3.1.1 Broker + SSE &amp; WebSocket Bridge + mTLS
 broker := iot.NewBroker()
 broker.Handle(&quot;sensors/+/temp&quot;, func(msg iot.Message) {
     log.Printf(&quot;%s =&gt; %s&quot;, msg.Topic, msg.Payload)
 })
 app.GET(&quot;/events&quot;, broker.SSEHandler(&quot;sensors/#&quot;))
-go broker.Listen(&quot;:1883&quot;)
+broker.BridgeWebSocket(app, &quot;/mqtt&quot;)
+
+tlsCfg, _ := iot.NewMTLSConfig(&quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)
+go broker.ListenTLS(&quot;:8883&quot;, tlsCfg)
 
 // 2. CoAP over UDP + CBOR
 coap := iot.NewCoAP()
@@ -309,8 +331,8 @@ iot.RegisterOTARoutes(app, &quot;/ota&quot;, &quot;./firmware&quot;)</pre>
             </div>
 
             <div class="doc-block" id="doc-ai-jobs">
-              <h3>Jobs, MCP, Store &amp; Edge Security (v0.4.0)</h3>
-              <p class="lead" style="font-size:0.94rem;">Zero-dependency production primitives: pluggable <code>kilatgo.Store</code> / <code>NewMemoryStore</code>, <code>jobs</code> (<code>NewQueue</code>, <code>NewCron</code>, <code>WebhookMiddleware</code>), <code>mcp.NewServer</code> (JSON-RPC 2.0 + SSE), <code>iot.Broker.BridgeWebSocket</code> + <code>app.ListenMTLS</code>, and <code>iot.NewRPCServer</code> (CBOR-RPC).</p>
+              <h3>Jobs, MCP, Store &amp; CBOR-RPC (v0.4.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency production primitives: pluggable <code>kilat.Store</code> (<code>NewMemoryStore</code> with <code>Get</code>, <code>Set</code>, <code>Delete</code>, <code>Incr</code>), <code>jobs.NewQueue</code> + <code>jobs.NewCron</code> + <code>jobs.WebhookMiddleware</code> / <code>SignWebhook</code> / <code>DeliverWebhook</code>, <code>mcp.NewServer</code> (<code>Tool</code>, <code>Resource</code>, <code>Prompt</code>, <code>Mount</code> over JSON-RPC 2.0 + SSE), and <code>iot.NewRPCServer</code> / <code>NewRPCClient</code> (binary CBOR-RPC).</p>
               <div class="code-wrap">
   <div class="code-head">
     <span>v040_features.go</span>
@@ -326,6 +348,7 @@ iot.RegisterOTARoutes(app, &quot;/ota&quot;, &quot;./firmware&quot;)</pre>
 // 1. Unified Store (TTL &amp; atomic Incr)
 store := kilat.NewMemoryStore()
 _ = store.Set(ctx, &quot;session:1&quot;, []byte(&quot;ok&quot;), 5*time.Minute)
+hits, _ := store.Incr(ctx, &quot;rate:ip&quot;, 1, time.Minute)
 
 // 2. Background Queue, Cron &amp; HMAC Webhook Verification
 q := jobs.NewQueue(4)
@@ -338,15 +361,87 @@ app.POST(&quot;/hooks/stripe&quot;, stripeHandler, jobs.WebhookMiddleware(secret
 
 // 3. Model Context Protocol (MCP) Server
 srv := mcp.NewServer(&quot;kilat-tools&quot;, &quot;0.4.0&quot;).
-    Tool(&quot;ping&quot;, &quot;Health ping&quot;, nil, pingTool)
+    Tool(&quot;ping&quot;, &quot;Health ping&quot;, nil, pingTool).
+    Resource(&quot;kilat://status&quot;, &quot;Status&quot;, &quot;application/json&quot;, statusRes).
+    Prompt(&quot;summarize&quot;, &quot;Summarize logs&quot;, summarizePrompt)
 srv.Mount(app, &quot;/mcp&quot;)
 
-// 4. MQTT-over-WebSocket, CBOR-RPC &amp; mTLS
-broker.BridgeWebSocket(app, &quot;/mqtt&quot;)
+// 4. CBOR-RPC Server &amp; Client + mTLS HTTP
 rpc := iot.NewRPCServer().Register(&quot;sensor.read&quot;, readSensor)
 rpc.Mount(app, &quot;/rpc&quot;)
+client := iot.NewRPCClient(&quot;http://127.0.0.1:3000/rpc&quot;)
+_, _ = client.Call(ctx, &quot;sensor.read&quot;, map[string]any{&quot;id&quot;: &quot;s1&quot;})
 _ = app.ListenMTLS(&quot;:8443&quot;, &quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)</pre>
 </div>
+            </div>
+
+            <div class="doc-block" id="doc-parity">
+              <h3>Kilat Space Parity Matrix</h3>
+              <p class="lead" style="font-size:0.94rem;">Consistent cross-language architecture across the Kilat Web API family.</p>
+              <div class="table-wrap parity-grid">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Capability</th>
+                      <th>KilatGo (Go)</th>
+                      <th>KilatRS (Rust)</th>
+                      <th>KilatJS (TS/Bun)</th>
+                      <th>KilatPy (Python)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>HTTP Engine &amp; Routing</strong></td>
+                      <td><span class="badge-pill ok">Zero-Alloc TCP</span></td>
+                      <td><span class="badge-pill ok">Tokio / Hyper</span></td>
+                      <td><span class="badge-pill ok">Bun.serve / Fetch</span></td>
+                      <td><span class="badge-pill ok">ASGI / Uvicorn</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Polyglot Resilience</strong></td>
+                      <td><span class="badge-pill ok">CB / Idemp / Trace</span></td>
+                      <td><span class="badge-pill ok">CB / Idemp / Trace</span></td>
+                      <td><span class="badge-pill ok">CB / Idemp / Trace</span></td>
+                      <td><span class="badge-pill ok">CB / Idemp / Trace</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>IoT (MQTT / CoAP / CBOR)</strong></td>
+                      <td><span class="badge-pill ok">Broker + WS + mTLS</span></td>
+                      <td><span class="badge-pill accent">MQTT / CoAP / CBOR</span></td>
+                      <td><span class="badge-pill accent">WS / CBOR / SSE</span></td>
+                      <td><span class="badge-pill accent">MQTT / CoAP / CBOR</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>AI MCP Server</strong></td>
+                      <td><span class="badge-pill ok">JSON-RPC + SSE</span></td>
+                      <td><span class="badge-pill accent">JSON-RPC + SSE</span></td>
+                      <td><span class="badge-pill accent">JSON-RPC + SSE</span></td>
+                      <td><span class="badge-pill accent">JSON-RPC + SSE</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Jobs, Cron &amp; Webhooks</strong></td>
+                      <td><span class="badge-pill ok">Queue + DLQ + HMAC</span></td>
+                      <td><span class="badge-pill accent">Tokio Tasks + HMAC</span></td>
+                      <td><span class="badge-pill accent">Worker + HMAC</span></td>
+                      <td><span class="badge-pill accent">Asyncio + HMAC</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Unified Store</strong></td>
+                      <td><span class="badge-pill ok">Store + MemoryStore</span></td>
+                      <td><span class="badge-pill accent">Store Trait</span></td>
+                      <td><span class="badge-pill accent">Store Adapter</span></td>
+                      <td><span class="badge-pill accent">Async Store</span></td>
+                    </tr>
+                    <tr>
+                      <td><strong>CBOR-RPC</strong></td>
+                      <td><span class="badge-pill ok">RPCServer / Client</span></td>
+                      <td><span class="badge-pill accent">CBOR-RPC</span></td>
+                      <td><span class="badge-pill accent">CBOR-RPC</span></td>
+                      <td><span class="badge-pill accent">CBOR-RPC</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div class="doc-block" id="doc-architecture">
@@ -458,9 +553,11 @@ if err != nil || resp.StatusCode != 200 {
         <p class="lead">Production-ready patterns you can copy directly into your service.</p>
         <div data-tabs>
           <div class="tabs"><button class="tab-btn active">SSE Streaming</button>
-<button class="tab-btn">net/http Adaptor</button>
-<button class="tab-btn">Graceful Shutdown</button>
-<button class="tab-btn">IoT MQTT Broker + OTA</button></div>
+<button class="tab-btn">IoT MQTT Broker + WS + OTA</button>
+<button class="tab-btn">AI MCP Server</button>
+<button class="tab-btn">Jobs, Cron &amp; Webhooks</button>
+<button class="tab-btn">CBOR-RPC &amp; Store</button>
+<button class="tab-btn">mTLS &amp; Graceful Shutdown</button></div>
           <div class="tab-panel active"><div class="code-wrap">
   <div class="code-head">
     <span>sse.go</span>
@@ -475,27 +572,10 @@ if err != nil || resp.StatusCode != 200 {
 </div></div>
 <div class="tab-panel"><div class="code-wrap">
   <div class="code-head">
-    <span>adaptor.go</span>
+    <span>iot_gateway.go</span>
     <button class="copy-btn" data-copy="ex-1">COPY</button>
   </div>
-  <pre id="ex-1">// Mount any standard net/http handler seamlessly
-app.GET(&quot;/metrics&quot;, middleware.HTTPHandler(promhttp.Handler()))</pre>
-</div></div>
-<div class="tab-panel"><div class="code-wrap">
-  <div class="code-head">
-    <span>shutdown.go</span>
-    <button class="copy-btn" data-copy="ex-2">COPY</button>
-  </div>
-  <pre id="ex-2">ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-defer stop()
-_ = app.ListenWithShutdown(ctx, &quot;:3000&quot;, 10*time.Second)</pre>
-</div></div>
-<div class="tab-panel"><div class="code-wrap">
-  <div class="code-head">
-    <span>iot_gateway.go</span>
-    <button class="copy-btn" data-copy="ex-3">COPY</button>
-  </div>
-  <pre id="ex-3">package main
+  <pre id="ex-1">package main
 
 import (
     &quot;log&quot;
@@ -511,7 +591,10 @@ func main() {
         data, _ := iot.UnmarshalCBOR(msg.Payload)
         log.Printf(&quot;telemetry [%s]: %v&quot;, msg.Topic, data)
     })
+
+    // Bridge MQTT over SSE and WebSockets (/mqtt)
     app.GET(&quot;/events&quot;, broker.SSEHandler(&quot;devices/#&quot;))
+    broker.BridgeWebSocket(app, &quot;/mqtt&quot;)
     go func() { _ = broker.Listen(&quot;:1883&quot;) }()
 
     // Serves /ota/manifest.json and /ota/firmware/:file with Byte-Range 206
@@ -519,6 +602,142 @@ func main() {
     broker.Publish(&quot;devices/gw/status&quot;, []byte(&quot;online&quot;), true)
 
     _ = app.Listen(&quot;:3000&quot;)
+}</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>mcp_server.go</span>
+    <button class="copy-btn" data-copy="ex-2">COPY</button>
+  </div>
+  <pre id="ex-2">package main
+
+import (
+    &quot;context&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/mcp&quot;
+)
+
+func main() {
+    app := kilat.New()
+
+    srv := mcp.NewServer(&quot;kilat-agent&quot;, &quot;0.4.0&quot;).
+        Tool(&quot;add&quot;, &quot;Add two integers&quot;, map[string]any{
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: map[string]any{
+                &quot;a&quot;: map[string]any{&quot;type&quot;: &quot;number&quot;},
+                &quot;b&quot;: map[string]any{&quot;type&quot;: &quot;number&quot;},
+            },
+        }, func(ctx context.Context, args map[string]any) (any, error) {
+            return args[&quot;a&quot;].(float64) + args[&quot;b&quot;].(float64), nil
+        }).
+        Resource(&quot;kilat://health&quot;, &quot;Health&quot;, &quot;application/json&quot;, func(ctx context.Context, uri string) ([]byte, string, error) {
+            return []byte(`{&quot;status&quot;:&quot;ok&quot;}`), &quot;application/json&quot;, nil
+        })
+
+    // Exposes POST /mcp (JSON-RPC 2.0) and GET /mcp (SSE)
+    srv.Mount(app, &quot;/mcp&quot;)
+    _ = app.Listen(&quot;:3000&quot;)
+}</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>jobs_cron_webhooks.go</span>
+    <button class="copy-btn" data-copy="ex-3">COPY</button>
+  </div>
+  <pre id="ex-3">package main
+
+import (
+    &quot;context&quot;
+    &quot;net/http&quot;
+    &quot;time&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/jobs&quot;
+)
+
+func main() {
+    ctx, cancel := context.WithCancel(context.Background())
+    defer cancel()
+
+    q := jobs.NewQueue(4)
+    q.Register(&quot;email:send&quot;, func(ctx context.Context, payload []byte) error {
+        return nil
+    })
+    q.Start(ctx)
+    defer q.Shutdown(context.Background())
+
+    cron := jobs.NewCron(q)
+    _ = cron.Schedule(&quot;*/5 * * * *&quot;, &quot;cleanup&quot;, func(ctx context.Context) error { return nil })
+    cron.Start(ctx)
+
+    app := kilat.New()
+    app.POST(&quot;/hooks/events&quot;, func(c *kilat.Ctx) error {
+        _ = q.Enqueue(&quot;email:send&quot;, c.Body(), jobs.WithMaxRetries(3))
+        return c.JSON(http.StatusAccepted, kilat.Map{&quot;queued&quot;: true})
+    }, jobs.WebhookMiddleware(&quot;whsec_123&quot;, 5*time.Minute))
+
+    _ = app.Listen(&quot;:3000&quot;)
+}</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>cbor_rpc_store.go</span>
+    <button class="copy-btn" data-copy="ex-4">COPY</button>
+  </div>
+  <pre id="ex-4">package main
+
+import (
+    &quot;context&quot;
+    &quot;time&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/iot&quot;
+)
+
+func main() {
+    app := kilat.New()
+    store := kilat.NewMemoryStore()
+    defer store.Close()
+
+    rpc := iot.NewRPCServer().
+        Register(&quot;counter.incr&quot;, func(ctx context.Context, params any) (any, error) {
+            val, err := store.Incr(ctx, &quot;hits&quot;, 1, time.Hour)
+            return map[string]any{&quot;hits&quot;: val}, err
+        })
+
+    rpc.Mount(app, &quot;/rpc&quot;)
+    _ = app.Listen(&quot;:3000&quot;)
+}</pre>
+</div></div>
+<div class="tab-panel"><div class="code-wrap">
+  <div class="code-head">
+    <span>mtls_shutdown.go</span>
+    <button class="copy-btn" data-copy="ex-5">COPY</button>
+  </div>
+  <pre id="ex-5">package main
+
+import (
+    &quot;context&quot;
+    &quot;os&quot;
+    &quot;os/signal&quot;
+    &quot;syscall&quot;
+    &quot;time&quot;
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+)
+
+func main() {
+    app := kilat.New()
+    app.GET(&quot;/health&quot;, func(c *kilat.Ctx) error {
+        return c.JSON(200, kilat.Map{&quot;status&quot;: &quot;ok&quot;})
+    })
+
+    // Mutual TLS HTTP server
+    go func() {
+        _ = app.ListenMTLS(&quot;:8443&quot;, &quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)
+    }()
+
+    // Graceful shutdown on SIGINT / SIGTERM
+    ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+    defer stop()
+    _ = app.ListenWithShutdown(ctx, &quot;:3000&quot;, 10*time.Second)
 }</pre>
 </div></div>
         </div>
