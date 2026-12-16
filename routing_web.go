@@ -209,7 +209,7 @@ func (r *Route) Middleware(mw ...Middleware) *Route {
 
 var braceParamRe = regexp.MustCompile(`\{([^}]+)\}`)
 
-func normalizeLaravelPath(path string) string {
+func normalizeWebPath(path string) string {
 	p := bracketParamRe.ReplaceAllString(path, ":$1")
 	p = braceParamRe.ReplaceAllString(p, ":$1")
 	if !strings.HasPrefix(p, "/") {
@@ -265,7 +265,7 @@ func expandOptionalPath(normalized string) []string {
 }
 
 func (a *App) registerRouteBuilder(method, path string, handler Handler, mw ...Middleware) *Route {
-	normalized := normalizeLaravelPath(path)
+	normalized := normalizeWebPath(path)
 	expanded := expandOptionalPath(normalized)
 
 	rt := &Route{
@@ -556,7 +556,7 @@ func SignedMiddleware(secret string) Middleware {
 
 // --- Resource & APIResource ---
 
-// ResourceController defines the 7 standard Laravel-style CRUD handlers.
+// ResourceController defines the 7 standard Resource Routing CRUD handlers.
 type ResourceController interface {
 	Index(c *Ctx) error
 	Create(c *Ctx) error
@@ -811,7 +811,7 @@ func (d *DomainGroup) fullPath(path string) string {
 }
 
 func (d *DomainGroup) registerRoute(method, path string, handler Handler, mw ...Middleware) *Route {
-	normalized := normalizeLaravelPath(d.fullPath(path))
+	normalized := normalizeWebPath(d.fullPath(path))
 	expanded := expandOptionalPath(normalized)
 
 	allMw := make([]Middleware, 0, len(d.middlewares)+len(mw))

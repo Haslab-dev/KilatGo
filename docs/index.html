@@ -215,7 +215,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
             <a href="#doc-fullstack">KilatDB, Auth, Storage &amp; Rooms</a>
-            <a href="#doc-view">Laravel Routing &amp; KilatView</a>
+            <a href="#doc-view">Web Routing &amp; KilatView</a>
             <a href="#doc-parity">Ecosystem Parity</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
@@ -418,7 +418,7 @@ app.GET(&quot;/ws/:room&quot;, hub.Handler())</pre>
             </div>
 
             <div class="doc-block" id="doc-view">
-              <h3>Laravel Routing &amp; KilatView (v0.6.0)</h3>
+              <h3>Web Routing &amp; KilatView (v0.6.0)</h3>
               <p class="lead" style="font-size:0.94rem;">Fluent named routes (<code>Name</code>, <code>app.URL</code>), HMAC <code>SignedURL</code> / <code>SignedMiddleware</code>, constraints (<code>WhereNumber</code>, <code>WhereUuid</code>, <code>WhereIn</code>), optional params (<code>{slug?}</code>), <code>Resource</code> / <code>APIResource</code>, <code>Domain</code> routing, <code>MethodOverride</code>, <code>db.BindModel</code>, and the Blade-inspired <code>view</code> engine (<code>{{ }}</code>, <code>{!! !!}</code>, <code>@if</code>, <code>@for</code>, <code>@extends</code>/<code>@section</code>/<code>@yield</code>/<code>@include</code>, <code>route()</code>, <code>csrf_field()</code>).</p>
               <div class="code-wrap">
   <div class="code-head">

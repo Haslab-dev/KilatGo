@@ -109,7 +109,7 @@ func main() {
 - **Realtime Rooms (`github.com/Haslab-dev/KilatGo/rooms`)** — WebSocket `Hub` with room join/leave, targeted broadcast, and presence tracking.
 - **IoT Protocol Fuzzing (`iot/fuzz_test.go`)** — native Go fuzz targets (`FuzzDecodeCBOR`, `FuzzUnmarshalCoAP`, `FuzzDecodeMQTT`, `FuzzWSFrame`) for edge parser hardening.
 
-## v0.6.0 Laravel-Style Routing & KilatView
+## v0.6.0 Web Routing & KilatView
 
 - **Fluent Route Builder & Named Routes** — `app.Get(...).Name("users.show")` with `app.URL(name, params)` reverse URL generation, optional params (`/posts/{slug?}`), and regex/built-in constraints (`WhereNumber`, `WhereAlpha`, `WhereUuid`, `WhereIn`, `Where`).
 - **Signed URLs** — HMAC-SHA256 expiring links via `app.SignedURL(name, params, ttl, secret)` and verification via `kilatgo.SignedMiddleware(secret)`.

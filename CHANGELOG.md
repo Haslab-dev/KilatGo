@@ -3,7 +3,7 @@
 ## [0.6.0] - 2026-12-16
 
 ### Added
-- **Laravel-Style Web Routing (`routing_laravel.go`, `db/binding.go`)**:
+- **Web Routing (`routing_web.go`, `db/binding.go`)**:
   - Fluent `*Route` builder (`Get`..`Delete` / `RouteBuilder`): `.Name()`, `.WhereNumber()`, `.WhereAlpha()`, `.WhereUuid()`, `.WhereIn()`, `.Where()` (fast-path ASCII validation, `404` on mismatch).
   - Named URL & Signed URL generation: `App.URL(name, params)`, `App.SignedURL(name, params, ttl, secret...)`, and `SignedMiddleware(secret)` (`403` RFC 7807 on invalid/expired).
   - Boot-time optional parameter expansion (`:id?` / `{id?}`), `Resource` (7 routes) / `APIResource` (5 routes), `Domain(hostPattern, fn)`, `MethodOverride()` (`_method` / `X-HTTP-Method-Override`), `Redirect()`, `View()`, `Routes()` inspection, and `db.BindModel()`.
