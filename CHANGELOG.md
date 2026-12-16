@@ -1,5 +1,14 @@
 # Changelog — KilatGo
 
+## [0.5.0] - 2026-12-16
+
+### Added
+- **`KilatDB` (`github.com/Haslab-dev/KilatGo/db`)**: Micro-ORM & multi-dialect `QueryBuilder` (`SQLite`, `Postgres`, `MySQL`, cursor pagination, soft delete), `Tx` auto-rollback + `Savepoint`, shared `Migrator` (`_kilat_migrations`), persistent `SQLStore` (`kilatgo.Store`), and slow-query logger.
+- **Auth & Identity (`github.com/Haslab-dev/KilatGo/auth`)**: `OAuth2Config` + `GeneratePKCE` (`Google`, `GitHub`, `Microsoft`, `Keycloak`), `JWKSVerifier` (RS256 + `Store` cache), RBAC (`RequireRole`, `RequirePermission`), and `RefreshTokenManager` with reuse detection.
+- **Unified Object Storage (`github.com/Haslab-dev/KilatGo/storage`)**: `Storage` interface (`LocalStorage` + `S3Storage` with pure-Go AWS SigV4 signing & presigned URLs for S3/R2/MinIO).
+- **WebSocket Rooms (`github.com/Haslab-dev/KilatGo/rooms`)**: `Hub` (`Join`, `Leave`, `Broadcast`, `Presence`, `WebSocketHandler`).
+- **Security Fuzzing (`iot/fuzz_test.go`)**: Native Go `FuzzDecodeCBOR`, `FuzzUnmarshalCoAP`, `FuzzDecodeMQTT`, `FuzzWSFrame` + malformed packet hardening tests.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

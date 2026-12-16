@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatGo</span>
-        <span class="brand-ver">v0.4.0</span>
+        <span class="brand-ver">v0.5.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -41,7 +41,7 @@
           <h1>139K req/s Go Web API. Zero Dependencies.</h1>
           <p class="lead" style="margin-top:20px;">A zero-dependency Go framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 parity, polyglot resilience, embedded MQTT/CoAP/CBOR IoT suite, AI MCP server, background jobs/cron, unified Store, and CBOR-RPC.</p>
           <div class="install-bar">
-            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.4.0</code>
+            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.5.0</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
           </div>
           <div class="hero-actions">
@@ -128,7 +128,7 @@
   </div>
   <pre id="inst-1">mkdir my-kilatgo-app &amp;&amp; cd my-kilatgo-app
 go mod init my-kilatgo-app
-go get github.com/Haslab-dev/KilatGo@v0.4.0</pre>
+go get github.com/Haslab-dev/KilatGo@v0.5.0</pre>
 </div>
           </div>
           <div>
@@ -214,6 +214,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
+            <a href="#doc-fullstack">KilatDB, Auth, Storage &amp; Rooms</a>
             <a href="#doc-parity">Ecosystem Parity</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
@@ -372,6 +373,46 @@ rpc.Mount(app, &quot;/rpc&quot;)
 client := iot.NewRPCClient(&quot;http://127.0.0.1:3000/rpc&quot;)
 _, _ = client.Call(ctx, &quot;sensor.read&quot;, map[string]any{&quot;id&quot;: &quot;s1&quot;})
 _ = app.ListenMTLS(&quot;:8443&quot;, &quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-fullstack">
+              <h3>KilatDB, Auth, Storage &amp; Rooms (v0.5.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency full-stack primitives: <code>db</code> (<code>QueryBuilder</code>, <code>Migrator</code> with <code>_kilat_migrations</code>, <code>Tx</code>, <code>SQLStore</code>), <code>auth</code> (<code>OAuth2Config</code>, <code>GeneratePKCE</code>, <code>JWKSVerifier</code>, <code>RequireRole</code>/<code>RequirePermission</code>, <code>RefreshTokenManager</code>), <code>storage</code> (<code>LocalStorage</code>, <code>S3Storage</code> with AWS SigV4), <code>rooms</code> (WebSocket <code>Hub</code>), and <code>iot/fuzz_test.go</code> protocol fuzzers.</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>v050_fullstack.go</span>
+    <button class="copy-btn" data-copy="doc-fullstack-code">COPY</button>
+  </div>
+  <pre id="doc-fullstack-code">import (
+    &quot;github.com/Haslab-dev/KilatGo/auth&quot;
+    &quot;github.com/Haslab-dev/KilatGo/db&quot;
+    &quot;github.com/Haslab-dev/KilatGo/rooms&quot;
+    &quot;github.com/Haslab-dev/KilatGo/storage&quot;
+)
+
+// 1. KilatDB: QueryBuilder, Migrator (_kilat_migrations), Tx &amp; SQLStore
+kdb := db.New(sqlDB, db.Postgres)
+_ = db.NewMigratorDir(kdb, &quot;./migrations&quot;).Up(ctx)
+sqlQuery, args := kdb.From(&quot;users&quot;).Select(&quot;id&quot;, &quot;email&quot;).Where(&quot;active = ?&quot;, true).Build()
+_ = kdb.WithTx(ctx, func(tx *db.Tx) error { return nil })
+store, _ := db.NewSQLStore(ctx, kdb)
+
+// 2. Auth: OAuth2 + PKCE, JWKS, RBAC &amp; RefreshTokenManager
+pkce, _ := auth.GeneratePKCE()
+oauth := &amp;auth.OAuth2Config{ClientID: &quot;app&quot;, RedirectURL: &quot;https://app.test/cb&quot;}
+_ = oauth.AuthCodeURL(&quot;state&quot;, pkce)
+verifier := auth.NewJWKSVerifier(auth.JWKSConfig{URL: &quot;https://idp.test/.well-known/jwks.json&quot;})
+rtm := auth.NewRefreshTokenManager(store, 7*24*time.Hour)
+app.GET(&quot;/admin&quot;, adminHandler, verifier.Middleware(), auth.RequireRole(&quot;admin&quot;), auth.RequirePermission(&quot;users:write&quot;))
+
+// 3. Storage: LocalStorage &amp; S3Storage (SigV4)
+local, _ := storage.NewLocalStorage(&quot;./uploads&quot;)
+s3 := storage.NewS3Storage(storage.S3Config{Bucket: &quot;media&quot;, Region: &quot;us-east-1&quot;, AccessKey: ak, SecretKey: sk})
+
+// 4. Realtime Rooms Hub &amp; IoT Fuzzing (go test -fuzz=. ./iot)
+hub := rooms.NewHub()
+app.GET(&quot;/ws/:room&quot;, hub.Handler())</pre>
 </div>
             </div>
 
