@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatGo</span>
-        <span class="brand-ver">v0.5.0</span>
+        <span class="brand-ver">v0.6.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -41,7 +41,7 @@
           <h1>139K req/s Go Web API. Zero Dependencies.</h1>
           <p class="lead" style="margin-top:20px;">A zero-dependency Go framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 parity, polyglot resilience, embedded MQTT/CoAP/CBOR IoT suite, AI MCP server, background jobs/cron, unified Store, and CBOR-RPC.</p>
           <div class="install-bar">
-            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.5.0</code>
+            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.6.0</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
           </div>
           <div class="hero-actions">
@@ -128,7 +128,7 @@
   </div>
   <pre id="inst-1">mkdir my-kilatgo-app &amp;&amp; cd my-kilatgo-app
 go mod init my-kilatgo-app
-go get github.com/Haslab-dev/KilatGo@v0.5.0</pre>
+go get github.com/Haslab-dev/KilatGo@v0.6.0</pre>
 </div>
           </div>
           <div>
@@ -215,6 +215,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
             <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
             <a href="#doc-fullstack">KilatDB, Auth, Storage &amp; Rooms</a>
+            <a href="#doc-view">Laravel Routing &amp; KilatView</a>
             <a href="#doc-parity">Ecosystem Parity</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
@@ -413,6 +414,55 @@ s3 := storage.NewS3Storage(storage.S3Config{Bucket: &quot;media&quot;, Region: &
 // 4. Realtime Rooms Hub &amp; IoT Fuzzing (go test -fuzz=. ./iot)
 hub := rooms.NewHub()
 app.GET(&quot;/ws/:room&quot;, hub.Handler())</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-view">
+              <h3>Laravel Routing &amp; KilatView (v0.6.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Fluent named routes (<code>Name</code>, <code>app.URL</code>), HMAC <code>SignedURL</code> / <code>SignedMiddleware</code>, constraints (<code>WhereNumber</code>, <code>WhereUuid</code>, <code>WhereIn</code>), optional params (<code>{slug?}</code>), <code>Resource</code> / <code>APIResource</code>, <code>Domain</code> routing, <code>MethodOverride</code>, <code>db.BindModel</code>, and the Blade-inspired <code>view</code> engine (<code>{{ }}</code>, <code>{!! !!}</code>, <code>@if</code>, <code>@for</code>, <code>@extends</code>/<code>@section</code>/<code>@yield</code>/<code>@include</code>, <code>route()</code>, <code>csrf_field()</code>).</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>v060_routing_view.go</span>
+    <button class="copy-btn" data-copy="doc-view-code">COPY</button>
+  </div>
+  <pre id="doc-view-code">import (
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/db&quot;
+    &quot;github.com/Haslab-dev/KilatGo/view&quot;
+)
+
+views, _ := view.New(&quot;./views&quot;, view.WithReload(true))
+app := kilat.New(kilat.Config{Views: views})
+app.Use(kilat.MethodOverride())
+
+// Named routes, optional params &amp; constraints
+app.Get(&quot;/users/{id}&quot;, showUser).Name(&quot;users.show&quot;).WhereNumber(&quot;id&quot;)
+app.Get(&quot;/items/{uuid}&quot;, showItem).WhereUuid(&quot;uuid&quot;)
+app.Get(&quot;/posts/{slug?}&quot;, listPosts)
+app.Get(&quot;/roles/{role}&quot;, byRole).WhereIn(&quot;role&quot;, []string{&quot;admin&quot;, &quot;editor&quot;})
+
+// Signed URLs &amp; BindModel
+url, _ := app.URL(&quot;users.show&quot;, map[string]any{&quot;id&quot;: 42})
+signed, _ := app.SignedURL(&quot;users.show&quot;, map[string]any{&quot;id&quot;: 42}, 15*time.Minute, &quot;secret&quot;)
+app.Get(&quot;/verify/{id}&quot;, verifyUser, kilat.SignedMiddleware(&quot;secret&quot;))
+app.Get(&quot;/profile/{id}&quot;, profileHandler, db.BindModel(kdb, &quot;users&quot;, &quot;id&quot;))
+
+// Resource, APIResource &amp; Domain routing
+app.Resource(&quot;/articles&quot;, articleCtrl)
+app.APIResource(&quot;/api/tokens&quot;, tokenCtrl)
+app.Domain(&quot;{tenant}.example.com&quot;, func(d *kilat.DomainGroup) {
+    d.Get(&quot;/dashboard&quot;, tenantDash)
+})
+
+// KilatView template (views/home.html):
+// @extends(&quot;layouts/app&quot;)
+// @section(&quot;content&quot;)
+//   &lt;h1&gt;{{ title }}&lt;/h1&gt; {!! rawHtml !!}
+//   @if(user != nil) &lt;a href=&quot;{{ route(&quot;users.show&quot;, id=user.ID) }}&quot;&gt;Profile&lt;/a&gt; @endif
+//   @for(item in items) &lt;li&gt;{{ item }}&lt;/li&gt; @endfor
+//   &lt;form method=&quot;POST&quot;&gt;{{ csrf_field() }}&lt;/form&gt;
+//   @include(&quot;partials/footer&quot;)
+// @endsection</pre>
 </div>
             </div>
 

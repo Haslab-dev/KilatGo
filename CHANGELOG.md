@@ -1,5 +1,16 @@
 # Changelog — KilatGo
 
+## [0.6.0] - 2026-12-16
+
+### Added
+- **Laravel-Style Web Routing (`routing_laravel.go`, `db/binding.go`)**:
+  - Fluent `*Route` builder (`Get`..`Delete` / `RouteBuilder`): `.Name()`, `.WhereNumber()`, `.WhereAlpha()`, `.WhereUuid()`, `.WhereIn()`, `.Where()` (fast-path ASCII validation, `404` on mismatch).
+  - Named URL & Signed URL generation: `App.URL(name, params)`, `App.SignedURL(name, params, ttl, secret...)`, and `SignedMiddleware(secret)` (`403` RFC 7807 on invalid/expired).
+  - Boot-time optional parameter expansion (`:id?` / `{id?}`), `Resource` (7 routes) / `APIResource` (5 routes), `Domain(hostPattern, fn)`, `MethodOverride()` (`_method` / `X-HTTP-Method-Override`), `Redirect()`, `View()`, `Routes()` inspection, and `db.BindModel()`.
+- **`KilatView` Templating Engine (`github.com/Haslab-dev/KilatGo/view`)**:
+  - Pluggable `kilatgo.ViewEngine` interface + `c.Render(status, name, data)`.
+  - Zero-dep Lexer/AST/Renderer supporting `{{ expr }}` (auto-XSS + `??` fallback), `{!! expr !!}`, `@if/@elseif/@else/@endif`, `@for/@empty/@endfor` (`loop.index`/`first`/`last`), `@extends/@section/@endsection/@yield/@include`, `{{-- --}}`, `route()`, `signed_route()`, `csrf_field()`, `method_field()`, path traversal guard, circular `@extends` detection, and dev reload.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

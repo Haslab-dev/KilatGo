@@ -26,11 +26,16 @@ type Ctx struct {
 	Request *http.Request
 	Writer  http.ResponseWriter
 
-	params     []Param
-	query      url.Values
-	queryReady bool
-	rawQuery   string
-	state      map[string]any
+	params       []Param
+	domainParams []Param
+	query        url.Values
+	queryReady   bool
+	rawQuery     string
+	state        map[string]any
+
+	app                *App
+	overriddenRoute    *compiledRoute
+	overriddenNotFound bool
 
 	statusCode int
 	bodyBytes  []byte
@@ -63,6 +68,9 @@ func (c *Ctx) reset(w http.ResponseWriter, r *http.Request, rawQuery string, bod
 	c.Writer = w
 	c.Request = r
 	c.params = c.params[:0]
+	c.domainParams = c.domainParams[:0]
+	c.overriddenRoute = nil
+	c.overriddenNotFound = false
 	c.queryReady = false
 	c.query = nil
 	c.rawQuery = rawQuery
@@ -92,6 +100,9 @@ func (c *Ctx) resetFast(method, path, rawQuery, remoteAddr string, keepAlive boo
 	c.fastReqHeaders = c.fastReqHeaders[:0]
 	c.fastRespHeaders = c.fastRespHeaders[:0]
 	c.params = c.params[:0]
+	c.domainParams = c.domainParams[:0]
+	c.overriddenRoute = nil
+	c.overriddenNotFound = false
 	c.queryReady = false
 	c.query = nil
 	c.rawQuery = rawQuery
@@ -207,6 +218,16 @@ func (c *Ctx) Param(name string) string {
 	for i := range c.params {
 		if c.params[i].Key == name {
 			return c.params[i].Value
+		}
+	}
+	return ""
+}
+
+// DomainParam returns a domain parameter extracted from the Host header, or empty string if not present.
+func (c *Ctx) DomainParam(name string) string {
+	for i := range c.domainParams {
+		if c.domainParams[i].Key == name {
+			return c.domainParams[i].Value
 		}
 	}
 	return ""
@@ -604,6 +625,18 @@ func (c *Ctx) Text(code int, body string) error {
 	c.Writer.WriteHeader(code)
 	_, err := io.WriteString(c.Writer, body)
 	return err
+}
+
+// Render renders a template using Config.Views and writes an HTML response.
+func (c *Ctx) Render(status int, name string, data map[string]any) error {
+	if c.app == nil || c.app.config.Views == nil {
+		return errors.New("kilatgo: view engine not configured")
+	}
+	html, err := c.app.config.Views.Render(name, data)
+	if err != nil {
+		return err
+	}
+	return c.HTML(status, html)
 }
 
 // HTML writes an HTML response (HTML-first SSR friendly).

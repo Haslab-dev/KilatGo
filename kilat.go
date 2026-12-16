@@ -24,10 +24,25 @@ type Handler func(c *Ctx) error
 // Middleware is the middleware signature.
 type Middleware func(c *Ctx) error
 
+// ViewEngine defines the template rendering interface used by Config.Views and c.Render.
+type ViewEngine interface {
+	Render(name string, data map[string]any) (string, error)
+}
+
+type routeHelperSetter interface {
+	SetRouteHelpers(
+		urlFn func(name string, params map[string]any) (string, error),
+		signedFn func(name string, params map[string]any, ttl time.Duration, secret ...string) (string, error),
+	)
+}
+
 // RouteInfo holds metadata about a registered route.
 type RouteInfo struct {
-	Method string
-	Path   string
+	Method      string
+	Path        string
+	Name        string
+	Domain      string
+	Constraints map[string]string
 }
 
 type compiledRoute struct {
@@ -35,6 +50,7 @@ type compiledRoute struct {
 	path        string
 	handler     Handler
 	middlewares []Middleware
+	constraints []paramConstraint
 }
 
 type trieNode struct {
@@ -82,6 +98,10 @@ type App struct {
 	notFound Handler
 	onError  func(c *Ctx, err error)
 
+	namedRoutes     map[string]*Route
+	hasDomainRoutes bool
+	domainRoutes    []*domainRouteEntry
+
 	mu           sync.Mutex
 	server       *http.Server
 	fastListener net.Listener
@@ -118,10 +138,13 @@ func New(cfg ...Config) *App {
 		c.Immutable = in.Immutable
 		c.DisableStartupMessage = in.DisableStartupMessage
 		c.ErrorHandler = in.ErrorHandler
+		c.Views = in.Views
+		c.SigningKey = in.SigningKey
 	}
 
 	app := &App{
 		config:         c,
+		namedRoutes:    make(map[string]*Route),
 		staticGet:      make(map[string]*compiledRoute),
 		staticPost:     make(map[string]*compiledRoute),
 		staticPut:      make(map[string]*compiledRoute),
@@ -167,10 +190,14 @@ func New(cfg ...Config) *App {
 	app.ctxPool = sync.Pool{
 		New: func() any {
 			return &Ctx{
+				app:    app,
 				params: make([]Param, 0, 8),
 				outBuf: make([]byte, 0, 1024),
 			}
 		},
+	}
+	if setter, ok := c.Views.(routeHelperSetter); ok {
+		setter.SetRouteHelpers(app.URL, app.SignedURL)
 	}
 	return app
 }
@@ -504,6 +531,17 @@ func (a *App) Static(prefix, root string, cfg ...StaticConfig) *App {
 }
 
 func (a *App) matchRoute(method, path string, ctx *Ctx) *compiledRoute {
+	if a.hasDomainRoutes {
+		if route := a.matchDomainRoute(method, path, ctx); route != nil {
+			if len(route.constraints) > 0 && !validateRouteConstraints(route.constraints, ctx.params) {
+				ctx.params = ctx.params[:0]
+				ctx.domainParams = ctx.domainParams[:0]
+				return nil
+			}
+			return route
+		}
+	}
+
 	var route *compiledRoute
 	switch method {
 	case http.MethodGet:
@@ -537,11 +575,19 @@ func (a *App) matchRoute(method, path string, ctx *Ctx) *compiledRoute {
 	if a.hasDynamic {
 		if trie := a.getDynamicTrie(method); trie != nil {
 			if matched := matchTrie(trie, path, ctx); matched != nil {
+				if len(matched.constraints) > 0 && !validateRouteConstraints(matched.constraints, ctx.params) {
+					ctx.params = ctx.params[:0]
+					return nil
+				}
 				return matched
 			}
 			ctx.params = ctx.params[:0]
 		}
 		if matched := matchTrie(a.dynamicAll, path, ctx); matched != nil {
+			if len(matched.constraints) > 0 && !validateRouteConstraints(matched.constraints, ctx.params) {
+				ctx.params = ctx.params[:0]
+				return nil
+			}
 			return matched
 		}
 		ctx.params = ctx.params[:0]
@@ -575,6 +621,12 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		ctx.handlers = a.globalMiddlewares
 		ctx.final = func(c *Ctx) error {
+			if c.overriddenNotFound {
+				return a.notFound(c)
+			}
+			if c.overriddenRoute != nil {
+				route = c.overriddenRoute
+			}
 			if route == nil {
 				return a.notFound(c)
 			}

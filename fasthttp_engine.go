@@ -516,6 +516,12 @@ func (a *App) serveFastConn(conn net.Conn) {
 		} else {
 			c.handlers = a.globalMiddlewares
 			c.final = func(ctx *Ctx) error {
+				if ctx.overriddenNotFound {
+					return a.notFound(ctx)
+				}
+				if ctx.overriddenRoute != nil {
+					route = ctx.overriddenRoute
+				}
 				if route == nil {
 					return a.notFound(ctx)
 				}

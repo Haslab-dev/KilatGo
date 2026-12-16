@@ -25,6 +25,10 @@ type Config struct {
 	DisableStartupMessage bool
 	// ErrorHandler handles errors returned from handlers or middlewares.
 	ErrorHandler func(c *Ctx, err error)
+	// Views configures the template view engine (e.g. KilatView).
+	Views ViewEngine
+	// SigningKey is the default HMAC secret used by App.SignedURL.
+	SigningKey string
 }
 
 // StaticConfig configures static file serving.
