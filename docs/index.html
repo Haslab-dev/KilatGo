@@ -13,7 +13,7 @@
       <a href="#top" class="brand">
         <span class="brand-mark"></span>
         <span>KilatGo</span>
-        <span class="brand-ver">v0.3.0</span>
+        <span class="brand-ver">v0.4.0</span>
       </a>
       <nav class="nav-links">
         <a href="#install">Install</a>
@@ -41,7 +41,7 @@
           <h1>139K req/s Go Web API. Zero Dependencies.</h1>
           <p class="lead" style="margin-top:20px;">A zero-dependency Go web framework built on a custom zero-allocation HTTP/1.1 engine with full Go Fiber v3 API parity, unified c.Bind(), and 16+ built-in production middlewares.</p>
           <div class="install-bar">
-            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.3.0</code>
+            <code id="hero-install">go get github.com/Haslab-dev/KilatGo@v0.4.0</code>
             <button class="copy-btn" data-copy="hero-install">COPY</button>
           </div>
           <div class="hero-actions">
@@ -113,7 +113,7 @@
   </div>
   <pre id="inst-1">mkdir my-kilatgo-app &amp;&amp; cd my-kilatgo-app
 go mod init my-kilatgo-app
-go get github.com/Haslab-dev/KilatGo@v0.3.0</pre>
+go get github.com/Haslab-dev/KilatGo@v0.4.0</pre>
 </div>
           </div>
           <div>
@@ -198,6 +198,7 @@ curl &quot;http://127.0.0.1:3000/users/42?name=kilat&quot;</pre>
             <a href="#doc-context">Context &amp; Binding</a>
             <a href="#doc-middleware">Built-in Middlewares</a>
             <a href="#doc-iot">IoT Suite (MQTT/CoAP/CBOR)</a>
+            <a href="#doc-ai-jobs">Jobs, MCP, Store &amp; RPC</a>
             <a href="#doc-architecture">Clean Architecture</a>
           </aside>
           <div>
@@ -304,6 +305,47 @@ go coap.Listen(&quot;:5683&quot;)
 shadows := iot.NewShadowStore(broker)
 _ = shadows.UpdateDesired(&quot;dev-1&quot;, map[string]any{&quot;led&quot;: &quot;on&quot;})
 iot.RegisterOTARoutes(app, &quot;/ota&quot;, &quot;./firmware&quot;)</pre>
+</div>
+            </div>
+
+            <div class="doc-block" id="doc-ai-jobs">
+              <h3>Jobs, MCP, Store &amp; Edge Security (v0.4.0)</h3>
+              <p class="lead" style="font-size:0.94rem;">Zero-dependency production primitives: pluggable <code>kilatgo.Store</code> / <code>NewMemoryStore</code>, <code>jobs</code> (<code>NewQueue</code>, <code>NewCron</code>, <code>WebhookMiddleware</code>), <code>mcp.NewServer</code> (JSON-RPC 2.0 + SSE), <code>iot.Broker.BridgeWebSocket</code> + <code>app.ListenMTLS</code>, and <code>iot.NewRPCServer</code> (CBOR-RPC).</p>
+              <div class="code-wrap">
+  <div class="code-head">
+    <span>v040_features.go</span>
+    <button class="copy-btn" data-copy="doc-ai-jobs-code">COPY</button>
+  </div>
+  <pre id="doc-ai-jobs-code">import (
+    kilat &quot;github.com/Haslab-dev/KilatGo&quot;
+    &quot;github.com/Haslab-dev/KilatGo/iot&quot;
+    &quot;github.com/Haslab-dev/KilatGo/jobs&quot;
+    &quot;github.com/Haslab-dev/KilatGo/mcp&quot;
+)
+
+// 1. Unified Store (TTL &amp; atomic Incr)
+store := kilat.NewMemoryStore()
+_ = store.Set(ctx, &quot;session:1&quot;, []byte(&quot;ok&quot;), 5*time.Minute)
+
+// 2. Background Queue, Cron &amp; HMAC Webhook Verification
+q := jobs.NewQueue(4)
+q.Register(&quot;email:send&quot;, sendEmailHandler)
+q.Start(ctx)
+cron := jobs.NewCron(q)
+_ = cron.Schedule(&quot;*/5 * * * *&quot;, &quot;cleanup&quot;, cleanupTask)
+cron.Start(ctx)
+app.POST(&quot;/hooks/stripe&quot;, stripeHandler, jobs.WebhookMiddleware(secret, 5*time.Minute))
+
+// 3. Model Context Protocol (MCP) Server
+srv := mcp.NewServer(&quot;kilat-tools&quot;, &quot;0.4.0&quot;).
+    Tool(&quot;ping&quot;, &quot;Health ping&quot;, nil, pingTool)
+srv.Mount(app, &quot;/mcp&quot;)
+
+// 4. MQTT-over-WebSocket, CBOR-RPC &amp; mTLS
+broker.BridgeWebSocket(app, &quot;/mqtt&quot;)
+rpc := iot.NewRPCServer().Register(&quot;sensor.read&quot;, readSensor)
+rpc.Mount(app, &quot;/rpc&quot;)
+_ = app.ListenMTLS(&quot;:8443&quot;, &quot;server.crt&quot;, &quot;server.key&quot;, &quot;ca.crt&quot;)</pre>
 </div>
             </div>
 

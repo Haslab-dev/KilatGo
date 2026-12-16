@@ -1,5 +1,14 @@
 # Changelog — KilatGo
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- **Unified `Store` Interface**: `kilatgo.Store` (`Get`, `Set`, `Delete`, `Incr`) + `kilatgo.MemoryStore` with TTL expiration, wired into `RateLimitConfig`, `IdempotencyConfig`, and `CacheConfig`.
+- **Background Jobs, Cron & Webhooks (`github.com/Haslab-dev/KilatGo/jobs`)**: `Queue` (worker pool, exponential backoff retry, DLQ, graceful shutdown), `Cron` (`Every` + 5-field `Schedule`), and HMAC-SHA256 `SignWebhook` / `VerifyWebhook` (anti-replay) / `WebhookMiddleware` / `DeliverWebhook`.
+- **Model Context Protocol (`github.com/Haslab-dev/KilatGo/mcp`)**: `mcp.NewServer` (`Tool`, `Resource`, `Prompt`, `Mount`) serving JSON-RPC 2.0 `POST` + `GET` SSE.
+- **IoT & Edge Security**: RFC 6455 MQTT over WebSockets (`Broker.WebSocketHandler`, `BridgeWebSocket`, `DialWebSocket`) + mTLS (`App.ListenMTLS`, `Broker.ListenTLS`, `iot.NewMTLSConfig`).
+- **CBOR-RPC (`iot/rpc.go`)**: `RPCServer` & `RPCClient` over HTTP `POST application/cbor`.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

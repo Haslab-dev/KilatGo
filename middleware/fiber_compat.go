@@ -282,6 +282,7 @@ func ETag(weak ...bool) kilatgo.Middleware {
 
 type CacheConfig struct {
 	Expiration time.Duration
+	Store      kilatgo.Store // optional external/shared store
 }
 
 type cachedEntry struct {
@@ -291,11 +292,15 @@ type cachedEntry struct {
 	expiresAt   time.Time
 }
 
-// Cache caches GET responses in memory for Expiration duration (Fiber parity).
+// Cache caches GET responses in memory (or a provided kilatgo.Store) for Expiration duration (Fiber parity).
 func Cache(cfg ...CacheConfig) kilatgo.Middleware {
 	exp := 1 * time.Minute
-	if len(cfg) > 0 && cfg[0].Expiration > 0 {
-		exp = cfg[0].Expiration
+	var extStore kilatgo.Store
+	if len(cfg) > 0 {
+		if cfg[0].Expiration > 0 {
+			exp = cfg[0].Expiration
+		}
+		extStore = cfg[0].Store
 	}
 	var mu sync.RWMutex
 	store := make(map[string]cachedEntry)
@@ -305,17 +310,31 @@ func Cache(cfg ...CacheConfig) kilatgo.Middleware {
 			return c.Next()
 		}
 		key := c.Path() + "?" + c.Request.URL.RawQuery
-		mu.RLock()
-		entry, ok := store[key]
-		mu.RUnlock()
-		if ok && time.Now().Before(entry.expiresAt) {
-			if entry.contentType != "" {
-				c.Header("Content-Type", entry.contentType)
+		if extStore != nil {
+			if raw, found, err := extStore.Get(c.Context(), "cache:"+key); err == nil && found {
+				if status, ct, body, ok := decodeStoredResponse(raw); ok {
+					if ct != "" {
+						c.Header("Content-Type", ct)
+					}
+					c.Header("X-Cache", "HIT")
+					c.Writer.WriteHeader(status)
+					_, werr := c.Writer.Write(body)
+					return werr
+				}
 			}
-			c.Header("X-Cache", "HIT")
-			c.Writer.WriteHeader(entry.status)
-			_, err := c.Writer.Write(entry.body)
-			return err
+		} else {
+			mu.RLock()
+			entry, ok := store[key]
+			mu.RUnlock()
+			if ok && time.Now().Before(entry.expiresAt) {
+				if entry.contentType != "" {
+					c.Header("Content-Type", entry.contentType)
+				}
+				c.Header("X-Cache", "HIT")
+				c.Writer.WriteHeader(entry.status)
+				_, err := c.Writer.Write(entry.body)
+				return err
+			}
 		}
 
 		orig := c.Writer
@@ -329,14 +348,19 @@ func Cache(cfg ...CacheConfig) kilatgo.Middleware {
 
 		bodyCopy := append([]byte(nil), bw.buf.Bytes()...)
 		if bw.statusCode == http.StatusOK {
-			mu.Lock()
-			store[key] = cachedEntry{
-				status:      bw.statusCode,
-				contentType: orig.Header().Get("Content-Type"),
-				body:        bodyCopy,
-				expiresAt:   time.Now().Add(exp),
+			ct := orig.Header().Get("Content-Type")
+			if extStore != nil {
+				_ = extStore.Set(c.Context(), "cache:"+key, encodeStoredResponse(bw.statusCode, ct, bodyCopy), exp)
+			} else {
+				mu.Lock()
+				store[key] = cachedEntry{
+					status:      bw.statusCode,
+					contentType: ct,
+					body:        bodyCopy,
+					expiresAt:   time.Now().Add(exp),
+				}
+				mu.Unlock()
 			}
-			mu.Unlock()
 		}
 		orig.Header().Set("X-Cache", "MISS")
 		orig.WriteHeader(bw.statusCode)

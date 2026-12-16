@@ -1,10 +1,10 @@
-# ⚡ KilatGo (v0.3.0)
+# ⚡ KilatGo (v0.4.0)
 
 A zero-dependency, high-performance Go web framework and IoT protocol suite inspired by **KilatJS**, with full **Go Fiber v3 API parity**.
 
 📖 **Documentation & Benchmarks:** [https://haslab-dev.github.io/KilatGo/](https://haslab-dev.github.io/KilatGo/)
 
-## Highlights (v0.3.0)
+## Highlights (v0.4.0)
 
 - **Zero-dependency HTTP/1.1 engine** — custom zero-allocation TCP keep-alive loop (`sync.Pool` contexts, `bufio.Reader`, `json.Encoder`, and 1s atomic Date cache)
 - **Full Go Fiber v3 parity** — unified `c.Bind().All/JSON/Query/URI/Header/Cookie/Form`, `Config.Immutable`, `app.Test()`, `app.Route()`, `kilatgo.Map`, and `kilatgo.NewError()`
@@ -18,7 +18,7 @@ A zero-dependency, high-performance Go web framework and IoT protocol suite insp
 ## Installation
 
 ```bash
-go get github.com/Haslab-dev/KilatGo@v0.3.0
+go get github.com/Haslab-dev/KilatGo@v0.4.0
 ```
 
 ## Quick Start
@@ -44,10 +44,10 @@ func main() {
         middleware.NewCircuitBreaker(5, 10*time.Second).Middleware(),
         middleware.Metrics(),
     )
-    app.Swagger("KilatAPI", "0.3.0")
+    app.Swagger("KilatAPI", "0.4.0")
 
     app.GET("/", func(c *kilat.Ctx) error {
-        return c.JSON(http.StatusOK, kilat.Map{"message": "Hello from KilatGo v0.3.0!"})
+        return c.JSON(http.StatusOK, kilat.Map{"message": "Hello from KilatGo v0.4.0!"})
     })
 
     _ = app.Listen(":3000")
@@ -92,6 +92,14 @@ func main() {
     _ = app.Listen(":3000")
 }
 ```
+
+## v0.4.0 Production, AI & Edge Security
+
+- **Unified `Store` (`kilatgo.Store` / `NewMemoryStore`)** — thread-safe key-value storage with TTL expiration and atomic `Incr` for rate limiting, idempotency, and caching.
+- **Background `jobs` (`github.com/Haslab-dev/KilatGo/jobs`)** — concurrent worker `Queue` (retries, backoff, DLQ), `Cron` scheduler (`Every` & 5-field cron `Schedule`), and HMAC-SHA256 `WebhookMiddleware` with replay-window protection.
+- **AI `mcp` Server (`github.com/Haslab-dev/KilatGo/mcp`)** — zero-dependency Model Context Protocol server (`mcp.NewServer`) supporting Tools, Resources, Prompts, JSON-RPC 2.0 POST, and SSE transport via `srv.Mount(app, "/mcp")`.
+- **MQTT-over-WebSocket & mTLS** — RFC 6455 MQTT WebSocket bridge via `broker.BridgeWebSocket(app, "/mqtt")` and mutual TLS server authentication via `app.ListenMTLS(addr, cert, key, clientCA)`.
+- **CBOR-RPC (`iot.NewRPCServer`)** — compact RFC 8949 CBOR-encoded RPC dispatcher (`rpc.Register(method, fn)` and `rpc.Mount(app, "/rpc")`) for constrained edge devices.
 
 ## Run Tests
 

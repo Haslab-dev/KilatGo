@@ -8,10 +8,11 @@ import (
 	"github.com/Haslab-dev/KilatGo"
 )
 
-// RateLimitConfig configures the in-memory sliding-window rate limiter.
+// RateLimitConfig configures the sliding-window rate limiter.
 type RateLimitConfig struct {
 	Max        int
 	Expiration time.Duration
+	Store      kilatgo.Store // optional external/shared store
 }
 
 type bucket struct {
@@ -24,12 +25,26 @@ type bucket struct {
 func RateLimiter(cfg ...RateLimitConfig) kilatgo.Middleware {
 	maxReqs := 100
 	window := time.Minute
+	var store kilatgo.Store
 	if len(cfg) > 0 {
 		if cfg[0].Max > 0 {
 			maxReqs = cfg[0].Max
 		}
 		if cfg[0].Expiration > 0 {
 			window = cfg[0].Expiration
+		}
+		store = cfg[0].Store
+	}
+
+	if store != nil {
+		return func(c *kilatgo.Ctx) error {
+			count, err := store.Incr(c.Context(), "rl:"+c.IP(), 1, window)
+			if err == nil && count > int64(maxReqs) {
+				return c.JSON(http.StatusTooManyRequests, map[string]string{
+					"error": "Too Many Requests",
+				})
+			}
+			return c.Next()
 		}
 	}
 

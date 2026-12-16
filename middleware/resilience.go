@@ -169,6 +169,7 @@ func StructuredLogger(cfg ...StructuredLoggerConfig) kilatgo.Middleware {
 type IdempotencyConfig struct {
 	TTL        time.Duration // default 24h
 	HeaderName string        // default "Idempotency-Key"
+	Store      kilatgo.Store // optional external/shared store
 }
 
 type idempEntry struct {
@@ -182,6 +183,7 @@ type idempEntry struct {
 func Idempotency(cfg ...IdempotencyConfig) kilatgo.Middleware {
 	ttl := 24 * time.Hour
 	hdr := "Idempotency-Key"
+	var extStore kilatgo.Store
 	if len(cfg) > 0 {
 		if cfg[0].TTL > 0 {
 			ttl = cfg[0].TTL
@@ -189,6 +191,7 @@ func Idempotency(cfg ...IdempotencyConfig) kilatgo.Middleware {
 		if cfg[0].HeaderName != "" {
 			hdr = cfg[0].HeaderName
 		}
+		extStore = cfg[0].Store
 	}
 
 	var mu sync.RWMutex
@@ -205,15 +208,27 @@ func Idempotency(cfg ...IdempotencyConfig) kilatgo.Middleware {
 		}
 		cacheKey := m + ":" + c.Path() + ":" + key
 
-		mu.RLock()
-		hit, ok := store[cacheKey]
-		mu.RUnlock()
-		if ok && time.Now().Before(hit.expiresAt) {
-			if hit.contentType != "" {
-				c.Header("Content-Type", hit.contentType)
+		if extStore != nil {
+			if raw, found, err := extStore.Get(c.Context(), "idemp:"+cacheKey); err == nil && found {
+				if status, ct, body, ok := decodeStoredResponse(raw); ok {
+					if ct != "" {
+						c.Header("Content-Type", ct)
+					}
+					c.Header("Idempotency-Replayed", "true")
+					return c.Status(status).SendBytes(body)
+				}
 			}
-			c.Header("Idempotency-Replayed", "true")
-			return c.Status(hit.status).SendBytes(hit.body)
+		} else {
+			mu.RLock()
+			hit, ok := store[cacheKey]
+			mu.RUnlock()
+			if ok && time.Now().Before(hit.expiresAt) {
+				if hit.contentType != "" {
+					c.Header("Content-Type", hit.contentType)
+				}
+				c.Header("Idempotency-Replayed", "true")
+				return c.Status(hit.status).SendBytes(hit.body)
+			}
 		}
 
 		// Capture response (works in net/http mode via bufferedResponseWriter)
@@ -227,14 +242,19 @@ func Idempotency(cfg ...IdempotencyConfig) kilatgo.Middleware {
 				return err
 			}
 			bodyCopy := append([]byte(nil), bw.buf.Bytes()...)
-			mu.Lock()
-			store[cacheKey] = idempEntry{
-				status:      bw.statusCode,
-				contentType: orig.Header().Get("Content-Type"),
-				body:        bodyCopy,
-				expiresAt:   time.Now().Add(ttl),
+			ct := orig.Header().Get("Content-Type")
+			if extStore != nil {
+				_ = extStore.Set(c.Context(), "idemp:"+cacheKey, encodeStoredResponse(bw.statusCode, ct, bodyCopy), ttl)
+			} else {
+				mu.Lock()
+				store[cacheKey] = idempEntry{
+					status:      bw.statusCode,
+					contentType: ct,
+					body:        bodyCopy,
+					expiresAt:   time.Now().Add(ttl),
+				}
+				mu.Unlock()
 			}
-			mu.Unlock()
 			orig.WriteHeader(bw.statusCode)
 			_, werr := orig.Write(bodyCopy)
 			return werr

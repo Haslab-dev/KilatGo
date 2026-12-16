@@ -844,8 +844,7 @@ type Client struct {
 	done      chan struct{}
 }
 
-// Dial connects to an MQTT v3.1.1 broker at addr and performs the CONNECT/CONNACK handshake.
-func Dial(addr, clientID string, opts ...ClientOption) (*Client, error) {
+func buildClientConfig(opts []ClientOption) clientConfig {
 	cfg := clientConfig{
 		cleanSession: true,
 		keepAlive:    30 * time.Second,
@@ -855,11 +854,20 @@ func Dial(addr, clientID string, opts ...ClientOption) (*Client, error) {
 			opt(&cfg)
 		}
 	}
+	return cfg
+}
 
+// Dial connects to an MQTT v3.1.1 broker at addr and performs the CONNECT/CONNACK handshake.
+func Dial(addr, clientID string, opts ...ClientOption) (*Client, error) {
+	cfg := buildClientConfig(opts)
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
 		return nil, err
 	}
+	return dialWithConn(conn, clientID, cfg)
+}
+
+func dialWithConn(conn net.Conn, clientID string, cfg clientConfig) (*Client, error) {
 
 	var flags byte
 	if cfg.cleanSession {
